@@ -218,7 +218,7 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 
 | Document | For |
 |---|---|
-| [User Guide (PDF)](docs/MIT-Office-Tasks-User-Guide.pdf) | Employees and managers: how to use every screen (19 pages, with screenshots) |
+| [User Guide (PDF)](docs/MIT-Office-Tasks-User-Guide.pdf) | Employees, managers and the admin: every screen, plus the admin's duties and responsibilities (26 pages, with screenshots) |
 | [Installation Guide (PDF)](docs/MIT-Office-Tasks-Installation-Guide.pdf) | Installing on the office server PC, step by step |
 | [HANDOVER.md](HANDOVER.md) | Handing the project over to a client, with a checklist |
 | [PROGRESS.md](PROGRESS.md) | Build log: modules, decisions, lessons learned |
