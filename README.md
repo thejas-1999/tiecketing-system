@@ -148,6 +148,8 @@ backup-db.bat         :: daily MySQL backup, keeps 30 days
 make-handover.bat     :: clean zip for a client, without secrets or node_modules
 ```
 
+**Online (free cloud):** see **[DEPLOY.md](DEPLOY.md)**: Render + TiDB Cloud, deployed from this repo with `render.yaml`.
+
 The full guide covers the firewall rule, start-up with Task Scheduler, backups, updates and troubleshooting:
 **[HANDOVER.md](HANDOVER.md)**, also available as a PDF: [Installation Guide](docs/MIT-Office-Tasks-Installation-Guide.pdf).
 
@@ -221,6 +223,7 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 | [User Guide (PDF)](docs/MIT-Office-Tasks-User-Guide.pdf) | Employees, managers and the admin: every screen, plus the admin's duties and responsibilities (26 pages, with screenshots) |
 | [Installation Guide (PDF)](docs/MIT-Office-Tasks-Installation-Guide.pdf) | Installing on the office server PC, step by step |
 | [HANDOVER.md](HANDOVER.md) | Handing the project over to a client, with a checklist |
+| [DEPLOY.md](DEPLOY.md) | Putting it online for free (Render + TiDB Cloud) |
 | [PROGRESS.md](PROGRESS.md) | Build log: modules, decisions, lessons learned |
 
 ---
