@@ -1,64 +1,230 @@
-# MIT Office Tasks — Ticketing System
+<div align="center">
+
+# MIT Office Tasks
+
+**A task ticketing system for a single office: assign work, track deadlines and see who's in, all on the office network.**
 
 *A project at **myG Institute of Technology (MIT)**.*
 
-Admin / Manager / Employee task ticketing for one office, running only on the office network (no cloud, free).
-Node + Express + Prisma + MySQL backend, React + Vite + TypeScript + Tailwind frontend. Times are stored in UTC and shown in IST.
+![Node.js](https://img.shields.io/badge/Node.js-Express-339933?logo=nodedotjs&logoColor=white)
+![MySQL](https://img.shields.io/badge/MySQL-8-4479A1?logo=mysql&logoColor=white)
+![Prisma](https://img.shields.io/badge/Prisma-6-2D3748?logo=prisma&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-Vite-3178C6?logo=typescript&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)
 
-What it does: tasks with deadlines and overdue alerts, a notification bell, user management (with a warning + task hand-over before deactivating someone), automatic attendance from login time, a "No tasks" view with hourly alerts to managers, dashboards, and reports with Excel (CSV) downloads.
+<img src="docs/guide/img/10-mgr-dashboard.png" alt="Manager dashboard" width="900">
 
----
-
-**Installing at a client's office? Follow [HANDOVER.md](HANDOVER.md)** — full step-by-step guide, backups and a handover checklist.
-
-## A. Office setup (the real thing — one PC runs it, everyone uses a browser)
-
-**On the office PC (do once):**
-1. Install **Node.js LTS** and **MySQL Community Server 8** (+ MySQL Workbench).
-2. In MySQL Workbench run: `CREATE DATABASE ticketing;`
-3. Copy `server\.env.example` to `server\.env` and fill it in:
-   - `DATABASE_URL` — your MySQL user/password (avoid `@ # : / ? %` in the password).
-   - `JWT_SECRET` — **a long random value**. Make one with:
-     `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`
-     (In office mode the server refuses to start with the example value.)
-   - `ADMIN_EMAIL`, `ADMIN_PASSWORD` — the first admin login.
-4. Double-click **`update-office.bat`** — installs everything, sets up the database tables and builds the website.
-5. Once only: `cd server` → `npm run db:seed` (creates the admin account).
-6. Double-click **`start-office.bat`**. It prints the address(es) to use, e.g. `http://192.168.1.20:5000`.
-7. Log in as the admin, click the **key icon** next to your name and **change the admin password**.
-
-**Let other PCs reach it (Windows Firewall)** — in a PowerShell opened *as Administrator*:
-```
-New-NetFirewallRule -DisplayName "MIT Office Tasks (port 5000)" -Direction Inbound -Protocol TCP -LocalPort 5000 -Action Allow -Profile Private
-```
-(Only on the office/private network. Give the office PC a fixed IP in your router so the address doesn't change.)
-
-**Start automatically when the PC turns on** — Task Scheduler → *Create Task*:
-- Trigger: *At startup* · Action: *Start a program* → `D:\ticketing\start-office.bat` · tick *Run whether user is logged on or not*.
-
-**Everyone else:** open the printed address (e.g. `http://192.168.1.20:5000`) in Chrome/Edge on the same Wi-Fi/LAN. Nothing to install.
-
-**Updating after code changes:** stop the server (close its window), run `update-office.bat`, then `start-office.bat`.
-
-**Backups:** in MySQL Workbench → *Server → Data Export* → database `ticketing` (do it weekly; keep a copy off the PC).
+</div>
 
 ---
 
-## B. Development
+## Contents
 
-**Backend**
-1. `cd server` → `npm install`
-2. Copy `.env.example` to `.env` (see above)
-3. `npm run db:migrate` → creates/updates the tables · `npm run db:seed` → the admin account
-4. `npm run dev` → http://localhost:5000/api/health (restarts by itself when files in `src/` change)
-5. Tests (server running): `npm run test:api` in another terminal
+- [Why](#why)
+- [Features](#features)
+- [Screenshots](#screenshots)
+- [Roles](#roles)
+- [Tech stack](#tech-stack)
+- [Quick start (development)](#quick-start-development)
+- [Office installation](#office-installation)
+- [Tests](#tests)
+- [Project structure](#project-structure)
+- [Configuration](#configuration)
+- [Documentation](#documentation)
 
-Optional: `npm run db:studio` → browse tables in the browser.
+## Why
 
-**Frontend**
-1. `cd client` → `npm install`
-2. `npm run dev` → open the address it prints (http://localhost:5173 — or 5174 if 5173 is busy). The backend must be running too.
-3. `npm test` → frontend tests (no server needed) · `npx oxlint src` → lint · `npm run build` → production build
+Small offices often track work on WhatsApp groups and spreadsheets: tasks get lost, deadlines pass quietly, and nobody knows who is free.
+**MIT Office Tasks** gives every task an owner and a deadline, alerts the right people automatically, and records attendance from login time.
+It is free to run, needs no cloud, and the data never leaves the office: one PC runs it, and everyone else uses a browser.
 
-Settings worth knowing (`server/.env`): `SESSION_TIMEOUT_MINUTES` (auto-logout after the browser closes, default 10),
-`IDLE_ALERT_AFTER_MINUTES` / `IDLE_ALERT_REPEAT_MINUTES` ("no tasks" alerts, default 120 / 60).
+## Features
+
+| | |
+|---|---|
+| **Tasks** | Create, assign and track tasks with a priority and a deadline. Pending → In Progress → Completed, with filters, search and links straight to a task. |
+| **Overdue alerts** | A background job flags tasks past their deadline and notifies the assigner, the manager and the admin, once per task. |
+| **Notifications** | A bell with an unread count for new, changed, reassigned, completed and overdue tasks. Click a notification to open the task. |
+| **"No tasks" view** | Shows who is free, for how long, and how much of that time they were logged in, with one click to **Give a task**. |
+| **Idle alerts** | If an employee is logged in for more than 2 hours with no task, their manager is alerted every hour. Only logged-in time counts. |
+| **User management** | Add people, reset passwords and deactivate safely: a warning lists open tasks and offers to **move them to someone else** first. |
+| **Attendance** | Recorded automatically from login sessions with a heartbeat, plus an auto-logout when the browser closes. Overlapping tabs are counted once. Shows who is online now. |
+| **Dashboards** | Separate views for admin, manager and employee: open, overdue, due today, completed, hours and workload. |
+| **Reports** | On-time rate, average time to finish and per-person performance for any date range. |
+| **Excel export** | CSV downloads (with a UTF-8 BOM, protected against formula injection) for daily attendance, login sessions, performance and the task list. |
+| **Responsive** | Tables on desktop, cards on phones. Works on any device on the office Wi-Fi. |
+| **Secure by default** | bcrypt passwords, JWT sessions, login rate limiting, role checks on every API route, CSP and other security headers. Refuses to start in production with a weak secret. |
+| **Office-ready** | One port serves both the website and the API. Includes start, update and backup scripts, plus a step-by-step installation guide. |
+
+## Screenshots
+
+> The screenshots show sample data.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/guide/img/01-login.png" alt="Login"><br><sub><b>Login</b></sub></td>
+    <td width="50%"><img src="docs/guide/img/02-emp-dashboard.png" alt="Employee dashboard"><br><sub><b>Employee dashboard:</b> overdue banner, deadlines, hours</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/guide/img/03-emp-tasks.png" alt="My tasks"><br><sub><b>My tasks:</b> Start → Mark complete, overdue in red</sub></td>
+    <td><img src="docs/guide/img/11-mgr-tasks.png" alt="Team tasks"><br><sub><b>Team tasks</b> with filters by status, priority and person</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/guide/img/12-mgr-new-task.png" alt="New task"><br><sub><b>Giving a task:</b> deadline in IST, priority, assignee</sub></td>
+    <td><img src="docs/guide/img/14-mgr-bell.png" alt="Notifications"><br><sub><b>Notifications:</b> idle alert, deadline passed, completed</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/guide/img/16-mgr-free.png" alt="No tasks view"><br><sub><b>"No tasks":</b> who is free and for how long</sub></td>
+    <td><img src="docs/guide/img/19-mgr-deactivate.png" alt="Deactivate warning"><br><sub><b>Safe deactivation:</b> move open tasks first</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/guide/img/20-mgr-attendance.png" alt="Attendance"><br><sub><b>Attendance:</b> online now, hours per person</sub></td>
+    <td><img src="docs/guide/img/21-mgr-reports.png" alt="Reports"><br><sub><b>Reports:</b> on-time rate, per-person performance, CSV</sub></td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="docs/guide/img/09-emp-phone.png" alt="Phone view" width="260"><br>
+  <sub><b>On a phone</b></sub>
+</p>
+
+## Roles
+
+| | Employee | Manager | Admin |
+|---|:---:|:---:|:---:|
+| See tasks | own | own team + own | all |
+| Start / complete own tasks | ✔ | ✔ | — |
+| Create & assign tasks | — | to own team | to anyone |
+| Edit, reassign, reopen, delete | — | tasks they gave | any task |
+| Add people, reset passwords, deactivate | — | own team | everyone |
+| Change emails, roles, reporting lines | — | — | ✔ |
+| Attendance & reports | own | own team | everyone |
+| "No tasks" view & idle alerts | — | own team | managers & employees |
+
+## Tech stack
+
+| Layer | Technology |
+|---|---|
+| Backend | Node.js, Express 4, Prisma 6, MySQL 8, JWT (jsonwebtoken), bcryptjs, node-cron |
+| Frontend | React 19, React Router, TypeScript, Vite, Tailwind CSS 4 |
+| Tests | Vitest + Testing Library (frontend); API test suites against a running server (backend) |
+| Lint | oxlint |
+
+Times are stored in UTC and shown in **IST**.
+
+## Quick start (development)
+
+**Requirements:** Node.js LTS and MySQL 8.
+
+```bash
+# 1. Database (in MySQL Workbench or the mysql client)
+CREATE DATABASE ticketing;
+
+# 2. Backend
+cd server
+npm install
+cp .env.example .env        # then edit DATABASE_URL, JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD
+npm run db:migrate          # create the tables
+npm run db:seed             # create the admin account
+npm run dev                 # http://localhost:5000/api/health
+
+# 3. Frontend (second terminal)
+cd client
+npm install
+npm run dev                 # open the address it prints (proxies /api to :5000)
+```
+
+Log in with the `ADMIN_EMAIL` / `ADMIN_PASSWORD` from `.env`, then change the password with the key icon next to your name.
+
+## Office installation
+
+One PC runs everything; the others open `http://<that-pc>:5000` in a browser.
+
+```bat
+update-office.bat     :: install packages, update database tables, build the website
+start-office.bat      :: start in production mode on port 5000 (prints the LAN address)
+backup-db.bat         :: daily MySQL backup, keeps 30 days
+make-handover.bat     :: clean zip for a client, without secrets or node_modules
+```
+
+The full guide covers the firewall rule, start-up with Task Scheduler, backups, updates and troubleshooting:
+**[HANDOVER.md](HANDOVER.md)**, also available as a PDF: [Installation Guide](docs/MIT-Office-Tasks-Installation-Guide.pdf).
+
+## Tests
+
+```bash
+# Backend: 278 checks across 11 suites (the server must be running: npm run dev)
+cd server && npm run test:api
+
+# Frontend: 130 tests, no server needed
+cd client && npm test
+cd client && npx oxlint src && npm run build
+```
+
+The backend suites cover users, tasks, notifications, attendance, deactivation, edge cases (concurrency, limits, rate limiting), dashboards, availability, idle alerts, the admin's own account and serving the website.
+They create and delete their own `@test.local` users, so **don't run them on a live office database.**
+
+## Project structure
+
+```
+ticketing/
+├── server/                    Express API + serves the built website
+│   ├── prisma/                schema.prisma, migrations, seed.js
+│   ├── src/
+│   │   ├── controllers/       auth, users, tasks, notifications, attendance, dashboard, reports, availability
+│   │   ├── routes/            one router per area, role checks
+│   │   ├── jobs/              overdue checker, idle checker, session closer, cleanup (node-cron)
+│   │   ├── lib/               visibility rules, attendance maths, CSV, IST dates, validation, web app serving
+│   │   ├── middleware/        auth, requireRole, login rate limiter
+│   │   └── server.js
+│   ├── scripts/               reset-admin-password.js
+│   └── tests/                 API test suites + run-all.js
+├── client/                    React + Vite + TypeScript + Tailwind
+│   └── src/
+│       ├── pages/             Dashboard, tasks/, users/, Attendance, Reports, Login
+│       ├── components/        Layout, Modal, NotificationBell, DateRangeBar, ui kit, icons
+│       ├── auth/              AuthContext (login, heartbeat, session end)
+│       └── lib/               api client, rules, dates, formatting, downloads
+├── docs/                      User Guide + Installation Guide (PDF), sources and screenshots
+├── *.bat                      office start / update / backup / handover scripts
+├── HANDOVER.md                client installation guide
+└── PROGRESS.md                build log, decisions and lessons learned
+```
+
+## Configuration
+
+`server/.env` (copy from `server/.env.example`):
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `DATABASE_URL` | — | `mysql://user:password@localhost:3306/ticketing` (avoid `@ # : / ? %` in the password) |
+| `JWT_SECRET` | — | Long random string. **Production refuses the example value.** |
+| `JWT_EXPIRES_IN` | `12h` | Login token lifetime |
+| `PORT` | `5000` | Port for the website and the API |
+| `SESSION_TIMEOUT_MINUTES` | `10` | Auto-logout after the browser closes |
+| `IDLE_ALERT_AFTER_MINUTES` | `120` | Logged-in time without tasks before a manager is alerted |
+| `IDLE_ALERT_REPEAT_MINUTES` | `60` | How often the alert repeats |
+| `CLIENT_ORIGIN` | `http://localhost:5173` | Dev server allowed by CORS |
+| `ADMIN_NAME` / `ADMIN_EMAIL` / `ADMIN_PASSWORD` | — | First admin account (`npm run db:seed`); also used by `npm run admin:reset-password` |
+
+Generate a secret with:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+```
+
+## Documentation
+
+| Document | For |
+|---|---|
+| [User Guide (PDF)](docs/MIT-Office-Tasks-User-Guide.pdf) | Employees and managers: how to use every screen (19 pages, with screenshots) |
+| [Installation Guide (PDF)](docs/MIT-Office-Tasks-Installation-Guide.pdf) | Installing on the office server PC, step by step |
+| [HANDOVER.md](HANDOVER.md) | Handing the project over to a client, with a checklist |
+| [PROGRESS.md](PROGRESS.md) | Build log: modules, decisions, lessons learned |
+
+---
+
+<div align="center">
+<sub>MIT Office Tasks · A project at myG Institute of Technology (MIT)</sub>
+</div>
