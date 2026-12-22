@@ -33,6 +33,8 @@ const PORT = process.env.PORT || 5000;
 const HOST = '0.0.0.0'; // listen on the office network, not just localhost
 
 app.disable('x-powered-by'); // don't advertise "Express" in every response
+// Behind a cloud proxy (e.g. Render): use the visitor's real address for the login limiter
+if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY) || 1);
 
 // Browser security headers: only load our own files, never be shown inside another site's frame
 // (stops "clickjacking"), and don't guess file types.

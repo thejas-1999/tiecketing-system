@@ -1,0 +1,31 @@
+# Render deployment (free plan): one web service = website + API.
+# Render reads this file when you create a "Blueprint" from the GitHub repo. See DEPLOY.md.
+services:
+  - type: web
+    name: mit-office-tasks
+    runtime: node
+    plan: free
+    rootDir: server
+    # install server (incl. Prisma CLI), prepare the database client, build the React website
+    buildCommand: npm ci --include=dev && npx prisma generate && npm run build:client
+    # create/update the tables, make sure the admin exists, start the app
+    startCommand: npm run start:cloud
+    healthCheckPath: /api/health
+    autoDeploy: true # every git push to main redeploys
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY # Render sits in front of the app: use visitors' real addresses
+        value: "1"
+      - key: JWT_SECRET # long random value, made by Render
+        generateValue: true
+      - key: DATABASE_URL # from TiDB Cloud — entered in Render's dashboard, never in git
+        sync: false
+      - key: ADMIN_NAME
+        value: Admin
+      - key: ADMIN_EMAIL # the first admin login — entered in Render's dashboard
+        sync: false
+      - key: ADMIN_PASSWORD # temporary; change it after the first login (key icon)
+        sync: false
