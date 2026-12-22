@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>MIT Office Tasks — User Guide for Employees and Managers</title>
+<title>MIT Office Tasks — User Guide for Employees, Managers and the Admin</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -12,8 +12,8 @@
   <div class="logo"><span>M</span><span>MIT Office Tasks</span></div>
   <div>
     <h1>User Guide</h1>
-    <div class="sub">How employees and managers use MIT Office Tasks every day — tasks, deadlines, notifications, attendance and reports.</div>
-    <div class="who"><span>Part A · Employees</span><span>Part B · Managers</span><span>Part C · Quick answers</span></div>
+    <div class="sub">How employees, managers and the admin use MIT Office Tasks every day: tasks, deadlines, notifications, attendance and reports, plus the admin's duties and responsibilities.</div>
+    <div class="who"><span>Part A · Employees</span><span>Part B · Managers</span><span>Part D · Admin</span><span>Part C · Quick answers</span></div>
   </div>
   <div class="foot">
     For the admin: use this guide to explain the app to your team. Screenshots show sample data.<br>
@@ -30,11 +30,13 @@
     A1. Your dashboard<br>A2. Your tasks: Start → Mark complete<br>A3. Notifications (the bell)<br>A4. Your attendance<br>A5. Using it on your phone<br>A6. Your daily routine</div>
   <div><b>Part B — Managers</b>
     B1. Your team dashboard<br>B2. The Tasks page<br>B3. Giving someone a task<br>B4. Following up a task<br>B5. Your notifications<br>B6. My Team: adding and managing people<br>B7. "No tasks": who is free<br>B8. Team attendance<br>B9. Reports and Excel downloads<br>B10. Your daily routine</div>
+  <div><b>Part D — Admin</b>
+    D1. The office dashboard<br>D2. Users: managing everyone<br>D3. Tasks across the office<br>D4. Who is free: the whole office<br>D5. Attendance and reports<br>D6–D13. Duties and responsibilities: first day, people changes, daily / weekly / monthly checklists, security, server PC care, do's and don'ts</div>
   <div><b>Part C — Quick answers</b>
     Who can do what · Common questions · Who to contact</div>
 </div>
 
-<div class="note"><b>For the admin explaining this:</b> a good order is — show everyone "Getting started" together (10 min), then Part A to the employees, and Part B to the managers. Fill in the contact box on the last page before printing.</div>
+<div class="note"><b>For the admin explaining this:</b> a good order is: show everyone "Getting started" together (10 min), then Part A to the employees and Part B to the managers. Part D is for you: what the admin can do, and your duties and responsibilities. Fill in the contact box on the last page before printing.</div>
 
 <h3>1. What the app does</h3>
 <p><b>MIT Office Tasks</b> is our office's task board. Managers give tasks with a deadline; employees start them and mark them complete; everyone gets a notification when something changes. The app also records <b>attendance automatically</b> from the time you are logged in — there is no separate punch-in.</p>
@@ -272,6 +274,148 @@
   <li>React to the bell: check completed work, handle passed deadlines.</li>
   <li><b>Weekly:</b> look at <b>Reports</b> (on-time rate per person) and attendance.</li>
 </ul>
+</div>
+
+<!-- ============ PART D ============ -->
+<div class="part">
+<div class="part-title"><div class="tag">Part D</div><h2>For the admin</h2><p>Everything the admin can do, and the admin's duties and responsibilities.</p></div>
+<p>The admin looks after the <b>whole office</b>: every person, every task, all attendance and reports. The admin sets the app up, keeps the list of people correct, follows up on deadlines across all teams and looks after the server PC. The admin <b>doesn't take tasks</b>; tasks can only be given to managers and employees.</p>
+
+<h3>D1. The office dashboard</h3>
+<figure><img src="img/30-adm-dashboard.png" alt=""><figcaption>Admin dashboard: the whole office at a glance</figcaption></figure>
+<ul>
+  <li><b>Red banner</b>: every task in the office that is past its deadline.</li>
+  <li><b>Open · Overdue · Due today · Completed</b>: totals for all teams.</li>
+  <li><b>People</b>: how many managers and employees there are, and how many are online now.</li>
+</ul>
+
+<h3>D2. Users: managing everyone</h3>
+<figure><img src="img/31-adm-users.png" alt=""><figcaption>Users: everyone, with their role, job title and manager</figcaption></figure>
+<p>The admin's <b>Users</b> page shows everyone in the office. Use the tabs (Active · No tasks · Deactivated · All), the search box, and the <b>All roles</b> and <b>All teams</b> filters to find people.</p>
+
+<h3>Adding a person</h3>
+<div class="side">
+  <div>
+    <ol class="steps">
+      <li>Click <b>+ Add person</b>.</li>
+      <li>Fill in the <b>full name</b>, <b>job title</b> and <b>email</b> (this is their login).</li>
+      <li>Click <b>Generate</b> for a strong starting password (<b>Show</b> lets you read it).</li>
+      <li>Choose the <b>Role</b>: <i>Manager</i> or <i>Employee</i>. For an employee, choose who they <b>report to</b>.</li>
+      <li>Click <b>Add person</b>, then give them the email and password <b>in person</b>.</li>
+    </ol>
+    <div class="tip"><b>Tip:</b> add the <b>managers first</b>, then the employees, so you can choose each employee's manager straight away.</div>
+  </div>
+  <figure><img src="img/32-adm-add-person.png" alt=""><figcaption>Add a person: role and manager</figcaption></figure>
+</div>
+
+<h3>Changing someone's details, role or manager</h3>
+<div class="side">
+  <div>
+    <p>Click the person, then <b>Edit</b>. Only the admin can change:</p>
+    <ul>
+      <li>the <b>email</b> (their login, including your own);</li>
+      <li>the <b>role</b>: promote an employee to manager, or the other way round;</li>
+      <li><b>Reports to</b>: move an employee to another team.</li>
+    </ul>
+    <div class="note"><b>Rules the app enforces:</b> a manager who still has team members can't be made an employee or deactivated, so move the team first. Nobody can deactivate the admin account or their own account, and the admin's role can't be changed.</div>
+  </div>
+  <figure><img src="img/33-adm-edit-person.png" alt=""><figcaption>Edit a person: email, role, manager</figcaption></figure>
+</div>
+<p>The person's details also offer <b>Reset password</b>, <b>Move open tasks</b> and <b>Deactivate</b>, just as for managers (Part B6), but for <b>everyone</b>. Deactivated people are on the <b>Deactivated</b> tab and can be <b>reactivated</b> there.</p>
+
+<h3>D3. Tasks across the office</h3>
+<figure><img src="img/35-adm-tasks.png" alt=""><figcaption>Tasks: every task in the office, and the admin's notifications</figcaption></figure>
+<ul>
+  <li>The admin sees <b>every task</b>. Filter by person with the <b>Anyone</b> box to check one team or person.</li>
+  <li><b>+ New task</b>: the admin can give a task to <b>any</b> manager or employee, for example a report for a manager.</li>
+  <li>The admin can <b>edit, reassign, reopen or delete any task</b>, including tasks given by managers. Use this mainly when a manager is away.</li>
+  <li>The admin receives a <b>"Deadline passed"</b> notification for every overdue task in the office.</li>
+</ul>
+
+<h3>D4. Who is free: the whole office</h3>
+<figure><img src="img/34-adm-free.png" alt=""><figcaption>Users → No tasks: managers and employees with nothing to do</figcaption></figure>
+<p>The admin's <b>No tasks</b> tab lists <b>managers and employees</b> with no unfinished task, together with their team. Use <b>Give a task</b>, or ask their manager to. When an employee <b>has no manager</b>, the hourly "has no tasks" alert goes to the admin.</p>
+
+<h3>D5. Attendance and reports for everyone</h3>
+<figure><img src="img/37-adm-attendance.png" alt=""><figcaption>Attendance: this week, everyone</figcaption></figure>
+<figure><img src="img/38-adm-reports.png" alt=""><figcaption>Reports: the whole office, last 30 days</figcaption></figure>
+<p>Choose any date range (attendance up to 92 days, reports up to a year), filter to one person, and download <b>Daily report</b>, <b>Login sessions</b>, <b>Performance</b> or <b>Task list</b> as Excel (CSV) files for payroll, reviews or records.</p>
+</div>
+
+<div class="part">
+<div class="part-title"><div class="tag">Part D</div><h2>Admin duties and responsibilities</h2><p>A checklist for running MIT Office Tasks well.</p></div>
+
+<h3>D6. First day (setting up)</h3>
+<ul class="check">
+  <li>Log in with the temporary admin password and <b>change it immediately</b> (key icon).</li>
+  <li>Add all <b>managers</b>, then all <b>employees</b> with the right manager.</li>
+  <li>Hand out logins <b>in person</b>, and ask everyone to change their password at first login.</li>
+  <li>Bookmark the app address on every office PC and explain this guide (Getting started, then Part A and Part B).</li>
+  <li>Fill in the <b>Who to contact</b> box at the end of this guide.</li>
+</ul>
+
+<h3>D7. People: joiners, movers and leavers</h3>
+<table>
+  <tr><th style="width:24%">When</th><th>What the admin does</th></tr>
+  <tr><td><b>Someone joins</b></td><td>Add person → role and manager → give the login in person. Managers can also add employees to their own team.</td></tr>
+  <tr><td><b>Someone changes team</b></td><td>Edit → <b>Reports to</b> → the new manager. Their open tasks stay with them; move them if the old manager gave them.</td></tr>
+  <tr><td><b>Someone is promoted</b></td><td>Edit → Role → <b>Manager</b>. They stop reporting to anyone and can then build their own team.</td></tr>
+  <tr><td><b>A manager steps down / leaves</b></td><td>First move every team member to another manager (Edit → Reports to). Then change the role or deactivate.</td></tr>
+  <tr><td><b>Long leave</b></td><td><b>Move open tasks</b> to a colleague, so deadlines aren't missed.</td></tr>
+  <tr><td><b>Someone leaves</b></td><td><b>Deactivate</b> on their last day and move their open tasks. Never delete people; deactivating keeps their history for reports.</td></tr>
+  <tr><td><b>Forgotten password</b></td><td>Person → <b>Reset password</b> → give the new one in person. Check it's really them asking.</td></tr>
+</table>
+
+<h3>D8. Every day (about 10 minutes)</h3>
+<ul class="check">
+  <li>Dashboard: check the <b>red banner</b>. Are any tasks overdue? Ask the manager (or reassign) if a task is stuck.</li>
+  <li><b>Bell</b>: read the "Deadline passed" and "has no tasks" alerts.</li>
+  <li>Users → <b>No tasks</b>: is anyone free for a long time? Make sure they get work.</li>
+  <li>Attendance → <b>Online now</b>: are the people you expect logged in?</li>
+</ul>
+
+<h3>D9. Every week</h3>
+<ul class="check">
+  <li><b>Reports</b> (This week): on-time rate per person and per team. Talk to managers whose teams are often late.</li>
+  <li>Attendance (This week): check for missing days or very short hours.</li>
+  <li><b>Copy the backups folder</b> from the server PC to a USB drive or another PC.</li>
+  <li>Users → <b>Deactivated</b> and <b>All</b>: is the list of people still correct?</li>
+</ul>
+
+<h3>D10. Every month</h3>
+<ul class="check">
+  <li>Download <b>Performance</b> and the <b>Daily report</b> (This month) for records, payroll or reviews.</li>
+  <li>Review roles: does everyone have the right manager and job title?</li>
+  <li>Check that the server PC is updated and has enough free disk space.</li>
+</ul>
+
+<h3>D11. Security and data responsibilities</h3>
+<ul>
+  <li><b>Protect the admin login.</b> Use a strong password, never share it, and log out on shared computers. Anyone with the admin password can change everything.</li>
+  <li><b>One person, one login.</b> Never let people share an account. Attendance and task history must belong to the right person.</li>
+  <li><b>Passwords are handed out in person</b>, never in group chats, email or on paper left on desks.</li>
+  <li><b>Deactivate leavers on their last day</b>, so they can't log in afterwards.</li>
+  <li><b>Attendance and reports are personal data.</b> Share the Excel files only with people who need them (e.g. HR, management), and delete old copies you no longer need.</li>
+  <li>The app works only <b>inside the office network</b>. Don't try to open it to the internet.</li>
+  <li>Keep the server PC's settings file (<code>server\.env</code>) and the database passwords private. Only the IT person should have them.</li>
+</ul>
+
+<h3>D12. Looking after the server PC</h3>
+<ul>
+  <li>The server PC must be <b>on during office hours</b>. If it is off, nobody can use the app.</li>
+  <li>Backups run <b>daily</b> by themselves; your job is to <b>copy them off the PC every week</b>.</li>
+  <li>If the app doesn't open for anyone, check the server PC is on and restart it. If that doesn't help, call the IT person (the <b>Installation Guide</b> has a troubleshooting table).</li>
+  <li><b>Forgot the admin password?</b> The IT person can reset it on the server PC with <code>npm run admin:reset-password</code> (see the Installation Guide).</li>
+</ul>
+
+<h3>D13. Do's and don'ts</h3>
+<table>
+  <tr><th style="width:50%">Do</th><th>Don't</th></tr>
+  <tr><td>Let managers run their own teams' tasks; step in when a manager is away.</td><td>Don't edit managers' tasks without telling them.</td></tr>
+  <tr><td>Deactivate people who leave, and move their tasks.</td><td>Don't reuse a leaver's account for a new person; add a new person instead.</td></tr>
+  <tr><td>Keep job titles and managers up to date; reports depend on it.</td><td>Don't delete completed tasks; they are the history used in reports.</td></tr>
+  <tr><td>Answer "has no tasks" alerts quickly.</td><td>Don't use the alerts to blame people; they are there to find work for free hands.</td></tr>
+</table>
 </div>
 
 <!-- ============ PART C ============ -->
