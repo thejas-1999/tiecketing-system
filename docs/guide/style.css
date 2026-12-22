@@ -1,0 +1,66 @@
+/* Shared print style for the MIT Office Tasks guides (A4 PDF via Chrome) */
+@page { size: A4; margin: 16mm 15mm 18mm 15mm; }
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font-family: "Segoe UI", Arial, sans-serif; color: #1e293b; font-size: 10.5pt; line-height: 1.5; margin: 0; }
+h1, h2, h3 { color: #0f172a; line-height: 1.25; }
+h2 { font-size: 17pt; margin: 0 0 6pt; padding-bottom: 5pt; border-bottom: 2px solid #e0e7ff; }
+h3 { font-size: 12.5pt; margin: 16pt 0 4pt; }
+p { margin: 4pt 0 6pt; }
+ul, ol { margin: 4pt 0 8pt; padding-left: 18pt; }
+li { margin: 2pt 0; }
+b, strong { color: #0f172a; }
+code, .kbd { font-family: Consolas, monospace; font-size: 9.5pt; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 3pt; padding: 0 3pt; }
+pre { font-family: Consolas, monospace; font-size: 9pt; background: #0f172a; color: #e2e8f0; border-radius: 5pt; padding: 7pt 9pt; white-space: pre-wrap; word-break: break-all; margin: 5pt 0 8pt; break-inside: avoid; }
+
+.cover { height: 255mm; display: flex; flex-direction: column; justify-content: space-between; break-after: page;
+  background: linear-gradient(160deg, #0f172a 0%, #1e1b4b 60%, #312e81 100%); color: #fff; margin: -16mm -15mm 0; padding: 30mm 22mm 22mm; }
+.cover .logo { display: flex; align-items: center; gap: 10pt; font-size: 15pt; font-weight: 600; }
+.cover .logo span:first-child { display: grid; place-items: center; width: 30pt; height: 30pt; border-radius: 7pt; background: #6366f1; font-weight: 700; }
+.cover h1 { color: #fff; font-size: 32pt; margin: 0 0 10pt; }
+.cover .sub { font-size: 14pt; color: #c7d2fe; max-width: 140mm; }
+.cover .who { display: flex; gap: 8pt; margin-top: 18pt; flex-wrap: wrap; }
+.cover .who span { border: 1px solid #6366f1; border-radius: 20pt; padding: 3pt 10pt; font-size: 10pt; color: #e0e7ff; }
+.cover .foot { font-size: 10pt; color: #a5b4fc; border-top: 1px solid #4338ca; padding-top: 8pt; }
+
+.part { break-before: page; }
+.part-title { background: #eef2ff; border-left: 5pt solid #4f46e5; padding: 10pt 14pt; border-radius: 4pt; margin-bottom: 12pt; }
+.part-title .tag { font-size: 9pt; font-weight: 700; letter-spacing: .08em; color: #4f46e5; text-transform: uppercase; }
+.part-title h2 { border: 0; margin: 2pt 0 2pt; padding: 0; }
+.part-title p { margin: 0; color: #475569; }
+section { break-inside: auto; }
+.keep { break-inside: avoid; }
+
+figure { margin: 8pt 0 12pt; break-inside: avoid; }
+figure img { width: 100%; border: 1px solid #cbd5e1; border-radius: 5pt; box-shadow: 0 1pt 4pt rgba(15,23,42,.12); display: block; }
+figure.phone img { width: 62mm; margin: 0 auto; }
+figcaption { font-size: 9pt; color: #64748b; margin-top: 4pt; text-align: center; }
+.side { display: flex; gap: 12pt; align-items: flex-start; break-inside: avoid; }
+.side > div { flex: 1; }
+.side figure { flex: 0 0 64mm; margin-top: 0; }
+
+.steps { counter-reset: s; list-style: none; padding-left: 0; }
+.steps > li { counter-increment: s; position: relative; padding-left: 22pt; margin: 5pt 0; }
+.steps > li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 15pt; height: 15pt; border-radius: 50%; background: #4f46e5; color: #fff; font-size: 8.5pt; font-weight: 700; display: grid; place-items: center; }
+
+.tip, .warn, .note { border-radius: 5pt; padding: 7pt 10pt; margin: 7pt 0 10pt; break-inside: avoid; font-size: 10pt; }
+.tip { background: #ecfdf5; border: 1px solid #a7f3d0; }
+.warn { background: #fff7ed; border: 1px solid #fed7aa; }
+.note { background: #f1f5f9; border: 1px solid #e2e8f0; }
+.tip b:first-child, .warn b:first-child, .note b:first-child { margin-right: 3pt; }
+
+table { width: 100%; border-collapse: collapse; margin: 6pt 0 10pt; font-size: 9.8pt; break-inside: avoid; }
+th { background: #f1f5f9; text-align: left; font-weight: 600; color: #334155; }
+th, td { border: 1px solid #e2e8f0; padding: 4pt 7pt; vertical-align: top; }
+.pill { display: inline-block; border-radius: 10pt; padding: 0 6pt; font-size: 8.8pt; font-weight: 600; border: 1px solid; }
+.p-pending { color: #334155; background: #f1f5f9; border-color: #cbd5e1; }
+.p-progress { color: #0369a1; background: #e0f2fe; border-color: #bae6fd; }
+.p-done { color: #047857; background: #ecfdf5; border-color: #a7f3d0; }
+.p-late { color: #be123c; background: #fff1f2; border-color: #fecdd3; }
+
+.toc { columns: 2; column-gap: 14pt; font-size: 10pt; }
+.toc div { break-inside: avoid; margin-bottom: 8pt; }
+.toc b { display: block; color: #4f46e5; margin-bottom: 2pt; }
+.check li { list-style: none; margin-left: -14pt; }
+.check li::before { content: "☐  "; color: #4f46e5; }
+.fill { display: inline-block; min-width: 60mm; border-bottom: 1px solid #94a3b8; }

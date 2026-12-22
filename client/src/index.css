@@ -1,0 +1,16 @@
+@import "tailwindcss";
+
+/* Base look for the whole app */
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-slate-50 text-slate-800 antialiased;
+}
+
+/* Sideways-scrolling rows (e.g. the task status tabs on phones): swipeable, no visible bar */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

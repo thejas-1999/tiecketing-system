@@ -1,0 +1,427 @@
+@base = http://localhost:5000/api
+
+### Health check
+GET {{base}}/health
+
+### 1. Login (correct password) — saves the token for the requests below
+# @name login
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@company.local",
+  "password": "ChangeMe@123"
+}
+
+###
+@token = {{login.response.body.token}}
+
+### 2. Login (wrong password) → 401
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@company.local",
+  "password": "wrong123"
+}
+
+### 3. Who am I → 200
+GET {{base}}/auth/me
+Authorization: Bearer {{token}}
+
+### 4. Heartbeat → 200 (updates last_seen_at)
+POST {{base}}/auth/heartbeat
+Authorization: Bearer {{token}}
+
+### 5. Change password — wrong current password → 400
+POST {{base}}/auth/change-password
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "currentPassword": "wrong123",
+  "newPassword": "Something@456"
+}
+
+### 6. Me without a token → 401
+GET {{base}}/auth/me
+
+### 7. Logout → 200 (fills logout_at, logout_type = manual)
+POST {{base}}/auth/logout
+Authorization: Bearer {{token}}
+
+### 8. Me again with the same token → 401 "Session ended"
+GET {{base}}/auth/me
+Authorization: Bearer {{token}}
+
+
+######################################################################
+# MODULE 2 — USER MANAGEMENT
+# Run "1. Login" above first (as admin) so {{token}} is set.
+# (If you ran "7. Logout", that token is dead — run "1. Login" again.)
+# IDs in U10–U13: use a real id from U3's response.
+# Re-running "create" gives 409 (email already used) — that's expected.
+######################################################################
+
+### U1. Admin creates a MANAGER
+# @name newManager
+POST {{base}}/users
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Ravi Kumar",
+  "email": "ravi@company.local",
+  "password": "Welcome@123",
+  "role": "manager",
+  "position": "Team Lead"
+}
+
+### U2. Admin creates an EMPLOYEE in Ravi's team
+POST {{base}}/users
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Priya Sharma",
+  "email": "priya@company.local",
+  "password": "Welcome@123",
+  "role": "employee",
+  "position": "Developer",
+  "reportsToId": {{newManager.response.body.user.id}}
+}
+
+### U3. List all users (admin)
+GET {{base}}/users
+Authorization: Bearer {{token}}
+
+### U4. List with filters: ?role=  ?active=true|false  ?search=  ?managerId=
+GET {{base}}/users?role=employee&active=true
+Authorization: Bearer {{token}}
+
+### U5. Get one user
+GET {{base}}/users/1
+Authorization: Bearer {{token}}
+
+### U6. Log in as the manager
+# @name managerLogin
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "ravi@company.local",
+  "password": "Welcome@123"
+}
+
+###
+@managerToken = {{managerLogin.response.body.token}}
+
+### U7. Manager adds an employee (automatically joins Ravi's team)
+POST {{base}}/users
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{
+  "name": "Arjun Rao",
+  "email": "arjun@company.local",
+  "password": "Welcome@123",
+  "position": "Tester"
+}
+
+### U8. Manager lists users → only their own team
+GET {{base}}/users
+Authorization: Bearer {{managerToken}}
+
+### U9. Manager tries to see the admin → 404
+GET {{base}}/users/1
+Authorization: Bearer {{managerToken}}
+
+### U10. Admin edits a user (change the id) — name / email / position / role / reportsToId / isActive
+PATCH {{base}}/users/3
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "position": "Senior Developer"
+}
+
+### U11. Deactivate a user (they are logged out immediately and can't log in)
+PATCH {{base}}/users/3
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "isActive": false
+}
+
+### U12. Reactivate
+PATCH {{base}}/users/3
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "isActive": true
+}
+
+### U13. Reset someone's password (forgot password)
+POST {{base}}/users/3/reset-password
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "newPassword": "Reset@1234"
+}
+
+
+######################################################################
+# MODULE 3 — TASK MANAGEMENT
+# Needs {{token}} (admin, "1. Login") and {{managerToken}} ("U6").
+# Set employeeId to Priya's id (from "U3. List all users") and
+# taskId to the id returned by "T1" below.
+######################################################################
+@employeeId = 3
+@taskId = 1
+
+### T1. Manager creates a task for an employee in their team
+# Deadline MUST include a timezone. +05:30 = IST (stored as UTC in the DB).
+POST {{base}}/tasks
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{
+  "title": "Prepare monthly sales report",
+  "description": "Use the December numbers from the shared folder",
+  "priority": "high",
+  "deadline": "2026-12-31T18:00:00+05:30",
+  "assignedToId": {{employeeId}}
+}
+
+### T2. List tasks (each role sees only what it's allowed to)
+# Filters: ?status=pending|in_progress|completed  ?priority=  ?assignedToId=  ?overdue=true  ?search=
+GET {{base}}/tasks
+Authorization: Bearer {{managerToken}}
+
+### T3. Only overdue tasks
+GET {{base}}/tasks?overdue=true
+Authorization: Bearer {{token}}
+
+### T4. Get one task
+GET {{base}}/tasks/{{taskId}}
+Authorization: Bearer {{token}}
+
+### T5. Log in as the employee (Priya)
+# @name employeeLogin
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "priya@company.local",
+  "password": "Welcome@123"
+}
+
+###
+@employeeToken = {{employeeLogin.response.body.token}}
+
+### T6. Employee sees only their own tasks
+GET {{base}}/tasks
+Authorization: Bearer {{employeeToken}}
+
+### T7. Employee starts the task: pending → in_progress
+PATCH {{base}}/tasks/{{taskId}}/status
+Authorization: Bearer {{employeeToken}}
+Content-Type: application/json
+
+{
+  "status": "in_progress"
+}
+
+### T8. Employee finishes the task: in_progress → completed
+PATCH {{base}}/tasks/{{taskId}}/status
+Authorization: Bearer {{employeeToken}}
+Content-Type: application/json
+
+{
+  "status": "completed"
+}
+
+### T9. Manager reopens the task (assigner/admin can set any status)
+PATCH {{base}}/tasks/{{taskId}}/status
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{
+  "status": "in_progress"
+}
+
+### T10. Manager edits the task (title / description / priority / deadline / assignedToId)
+PATCH {{base}}/tasks/{{taskId}}
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{
+  "priority": "medium",
+  "deadline": "2027-01-05T17:30:00+05:30"
+}
+
+### T11. Employee tries to create a task → 403
+POST {{base}}/tasks
+Authorization: Bearer {{employeeToken}}
+Content-Type: application/json
+
+{
+  "title": "Not allowed",
+  "deadline": "2026-12-31T18:00:00+05:30",
+  "assignedToId": {{employeeId}}
+}
+
+### T12. Delete a task (admin, or the manager who created it)
+DELETE {{base}}/tasks/{{taskId}}
+Authorization: Bearer {{managerToken}}
+
+
+######################################################################
+# MODULE 5 — NOTIFICATIONS (the bell 🔔)
+# Each person sees only their own. Run T1 first: Priya gets "task_assigned".
+# Complete it as Priya (T7, T8): Ravi gets "task_completed".
+######################################################################
+
+### N1. My notifications (newest first) + unreadCount.  ?unread=true  ?limit=20
+GET {{base}}/notifications
+Authorization: Bearer {{employeeToken}}
+
+### N2. Unread count only (the frontend bell checks this every minute)
+GET {{base}}/notifications/unread-count
+Authorization: Bearer {{managerToken}}
+
+### N3. Mark one as read (use an id from N1)
+PATCH {{base}}/notifications/1/read
+Authorization: Bearer {{employeeToken}}
+
+### N4. Mark all mine as read
+PATCH {{base}}/notifications/read-all
+Authorization: Bearer {{managerToken}}
+
+### N5. Overdue alerts → admin + manager. To try it: create a task (T1) with a deadline
+# 2 minutes from now, wait ~3 minutes, then run this as the admin.
+GET {{base}}/notifications?unread=true
+Authorization: Bearer {{token}}
+
+
+######################################################################
+# MODULE 4 — ATTENDANCE
+# Dates are IST days (YYYY-MM-DD). Default = today. Max range 92 days.
+# admin → everyone · manager → self + team · employee → self only
+######################################################################
+
+### A1. Who is online right now (admin / manager)
+GET {{base}}/attendance/online
+Authorization: Bearer {{token}}
+
+### A2. Attendance report: per person, per day (first login, last logout, minutes worked)
+GET {{base}}/attendance/summary?from=2026-12-01&to=2026-12-31
+Authorization: Bearer {{token}}
+
+### A3. Report for one person
+GET {{base}}/attendance/summary?from=2026-12-01&to=2026-12-31&userId={{employeeId}}
+Authorization: Bearer {{managerToken}}
+
+### A4. Employee: my own attendance today
+GET {{base}}/attendance/summary
+Authorization: Bearer {{employeeToken}}
+
+### A5. Raw login/logout list (newest first)
+GET {{base}}/attendance/sessions?from=2026-12-01&to=2026-12-31
+Authorization: Bearer {{token}}
+
+
+######################################################################
+# DEACTIVATION WARNING + REASSIGNING TASKS
+######################################################################
+
+### D1. Before deactivating: open tasks, blockers, who can take the tasks
+GET {{base}}/users/{{employeeId}}/deactivation-check
+Authorization: Bearer {{token}}
+
+### D2. Deactivate without choosing → 409 warning with the list of open tasks
+PATCH {{base}}/users/{{employeeId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "isActive": false
+}
+
+### D3. Deactivate AND move all open tasks to someone else (one step)
+# Pick an id from D1's "reassignOptions"
+PATCH {{base}}/users/{{employeeId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "isActive": false,
+  "reassignTasksTo": 4
+}
+
+### D4. ...or deactivate and KEEP the tasks with them
+PATCH {{base}}/users/{{employeeId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "isActive": false,
+  "keepTasks": true
+}
+
+### D5. Move tasks any time (e.g. someone on leave). Leave out taskIds to move ALL open tasks.
+POST {{base}}/users/{{employeeId}}/reassign-tasks
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "toUserId": 4,
+  "taskIds": [{{taskId}}]
+}
+
+
+######################################################################
+# MODULE 6 — DASHBOARD & REPORTS
+# Reports default to this month. Add &format=csv to download for Excel
+# (REST Client shows the CSV text; in a browser it downloads a file).
+######################################################################
+
+### R1. Dashboard — admin (whole office: tasks, people, online, workload)
+GET {{base}}/dashboard
+Authorization: Bearer {{token}}
+
+### R2. Dashboard — manager (their team)
+GET {{base}}/dashboard
+Authorization: Bearer {{managerToken}}
+
+### R3. Dashboard — employee (own tasks + own hours)
+GET {{base}}/dashboard
+Authorization: Bearer {{employeeToken}}
+
+### R4. Task performance per person (assigned, completed, on-time %, avg time, overdue)
+GET {{base}}/reports/tasks?from=2026-12-01&to=2026-12-31
+Authorization: Bearer {{token}}
+
+### R5. Same report as CSV (Excel)
+GET {{base}}/reports/tasks?from=2026-12-01&to=2026-12-31&format=csv
+Authorization: Bearer {{token}}
+
+### R6. Every task due in the range, with result (On time / Late / Overdue / Open)
+# Filters: &userId=  &status=pending|in_progress|completed
+GET {{base}}/reports/task-list?from=2026-12-01&to=2026-12-31
+Authorization: Bearer {{managerToken}}
+
+### R7. Task list as CSV
+GET {{base}}/reports/task-list?format=csv
+Authorization: Bearer {{token}}
+
+### R8. Attendance report as CSV (one row per person per day)
+GET {{base}}/attendance/summary?from=2026-12-01&to=2026-12-31&format=csv
+Authorization: Bearer {{token}}
+
+### R9. Login/logout sessions as CSV
+GET {{base}}/attendance/sessions?from=2026-12-01&to=2026-12-31&format=csv
+Authorization: Bearer {{token}}

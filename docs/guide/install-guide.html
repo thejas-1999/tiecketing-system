@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MIT Office Tasks — Installation Guide</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="cover">
+  <div class="logo"><span>M</span><span>MIT Office Tasks</span></div>
+  <div>
+    <h1>Installation Guide</h1>
+    <div class="sub">How to install MIT Office Tasks on the admin's computer (the office server PC), make it reachable from every office PC, start it automatically and back it up.</div>
+    <div class="who"><span>Time needed: 1–2 hours</span><span>Windows 10 / 11</span><span>Office network only</span></div>
+  </div>
+  <div class="foot">
+    For the person installing the app (developer / IT).<br>
+    A project at myG Institute of Technology (MIT) · Version 1.0 · December 2026
+  </div>
+</div>
+
+<h2>Overview</h2>
+<p>One computer — the <b>server PC</b>, usually the admin's computer — runs the app and its database. Everyone else just opens a web address in Chrome or Edge; nothing is installed on their computers. All data stays inside the office.</p>
+<table>
+  <tr><th style="width:8%">Step</th><th>What</th><th style="width:18%">Time</th></tr>
+  <tr><td>1</td><td>Check the server PC</td><td>5 min</td></tr>
+  <tr><td>2</td><td>Install Node.js</td><td>5 min</td></tr>
+  <tr><td>3</td><td>Install MySQL</td><td>15 min</td></tr>
+  <tr><td>4</td><td>Create the database</td><td>5 min</td></tr>
+  <tr><td>5</td><td>Copy the app</td><td>2 min</td></tr>
+  <tr><td>6</td><td>Fill in the settings file</td><td>10 min</td></tr>
+  <tr><td>7</td><td>Install, build and create the admin account</td><td>10 min</td></tr>
+  <tr><td>8</td><td>Start the app</td><td>2 min</td></tr>
+  <tr><td>9</td><td>Let the other PCs connect</td><td>10 min</td></tr>
+  <tr><td>10</td><td>Start automatically + daily backup</td><td>15 min</td></tr>
+  <tr><td>11</td><td>First login and adding people</td><td>15 min</td></tr>
+</table>
+
+<h3>What you need</h3>
+<ul>
+  <li>The file <b>MIT-Office-Tasks.zip</b> (made by the developer with <code>make-handover.bat</code>; it contains no passwords).</li>
+  <li>Installers for <b>Node.js LTS</b> (nodejs.org) and <b>MySQL Installer 8.0 Community</b> (dev.mysql.com/downloads/installer) — on a USB stick if the PC has no internet.</li>
+  <li><b>Internet</b> on the server PC during step 7 (it downloads the app's packages). Not needed afterwards.</li>
+  <li>An <b>administrator account</b> on the PC (for installing and the firewall).</li>
+  <li>The name and email of the person who will be the app's <b>admin</b>.</li>
+</ul>
+
+<!-- 1 -->
+<div class="part">
+<div class="part-title"><div class="tag">Step 1</div><h2>Check the server PC</h2><p>It must be on whenever people work.</p></div>
+<ul>
+  <li><b>Windows 10 or 11</b>, at least <b>4 GB RAM</b> and <b>10 GB free</b> disk space.</li>
+  <li>Connected to the office network (cable is best).</li>
+  <li><b>Sleep off:</b> Settings → System → Power &amp; battery → Screen and sleep → "When plugged in, put my device to sleep after" → <b>Never</b>.</li>
+  <li>The computer is switched on during office hours. If it is off, nobody can use the app.</li>
+</ul>
+
+<!-- 2 -->
+<div class="part-title" style="margin-top:16pt"><div class="tag">Step 2</div><h2>Install Node.js</h2><p>The engine that runs the app.</p></div>
+<ol class="steps">
+  <li>Run the Node.js installer (<code>node-v22.x-x64.msi</code> or newer LTS).</li>
+  <li>Click <b>Next</b> through the screens, accept the licence, keep the default options, then <b>Finish</b>.</li>
+  <li>Check: open <b>Command Prompt</b> (Start → type <i>cmd</i>) and run:</li>
+</ol>
+<pre>node -v
+npm -v</pre>
+<p>Both should print a version number.</p>
+
+<!-- 3 -->
+<div class="part-title" style="margin-top:16pt"><div class="tag">Step 3</div><h2>Install MySQL</h2><p>The database that stores users, tasks and attendance.</p></div>
+<ol class="steps">
+  <li>Run the <b>MySQL Installer</b>. Choose <b>Custom</b> and add <b>MySQL Server 8.0</b> and <b>MySQL Workbench</b> (or choose <b>Server only</b> and install Workbench separately).</li>
+  <li>Type and Networking: keep <b>Development Computer</b> and port <b>3306</b>.</li>
+  <li>Authentication: keep the recommended (strong) method.</li>
+  <li>Set a strong <b>root password</b>. Write it down and give it to the office owner / IT person — it is not used by the app.</li>
+  <li>Windows Service: keep <b>Start the MySQL Server at System Startup</b> ticked.</li>
+  <li>Click <b>Execute</b> and <b>Finish</b>.</li>
+</ol>
+
+<!-- 4 -->
+<div class="part-title" style="margin-top:16pt"><div class="tag">Step 4</div><h2>Create the database</h2><p>A database and its own user, so the app can only touch its own data.</p></div>
+<ol class="steps">
+  <li>Open <b>MySQL Workbench</b> → click the <b>Local instance</b> → log in with the root password.</li>
+  <li>Paste this into the query window, change the password in the second line, and click the ⚡ (Execute) button:</li>
+</ol>
+<pre>CREATE DATABASE ticketing CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'ticketing'@'localhost' IDENTIFIED BY 'Choose-A-Strong-DB-Password1';
+GRANT ALL PRIVILEGES ON ticketing.* TO 'ticketing'@'localhost';
+FLUSH PRIVILEGES;</pre>
+<div class="warn"><b>Important:</b> in this database password do <b>not</b> use the characters <code>@ # : / ? %</code> — they break the settings line in step 6. Letters, numbers, <code>-</code> <code>_</code> <code>!</code> <code>.</code> are fine.</div>
+</div>
+
+<!-- 5 + 6 -->
+<div class="part">
+<div class="part-title"><div class="tag">Step 5</div><h2>Copy the app</h2><p>Put it in a simple, permanent folder.</p></div>
+<ol class="steps">
+  <li>Right-click <b>MIT-Office-Tasks.zip</b> → <b>Extract All…</b></li>
+  <li>Extract to <b><code>C:\MITOfficeTasks</code></b> so that you get <code>C:\MITOfficeTasks\server</code>, <code>C:\MITOfficeTasks\client</code>, <code>start-office.bat</code> and so on.</li>
+</ol>
+<div class="note"><b>Avoid</b> the Desktop, Downloads or OneDrive folders — they can be cleaned up or synced.</div>
+
+<div class="part-title" style="margin-top:16pt"><div class="tag">Step 6</div><h2>Fill in the settings file</h2><p><code>server\.env</code> — the app's passwords and settings.</p></div>
+<ol class="steps">
+  <li>Open <code>C:\MITOfficeTasks\server</code>. Copy <b><code>.env.example</code></b> and rename the copy to <b><code>.env</code></b>
+    (if you don't see file extensions: File Explorer → View → Show → File name extensions).</li>
+  <li>Make a secret key: in Command Prompt run the line below and copy the long result.</li>
+</ol>
+<pre>node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"</pre>
+<ol class="steps" start="3" style="counter-reset: s 2">
+  <li>Open <code>.env</code> with <b>Notepad</b> and change these lines:</li>
+</ol>
+<table>
+  <tr><th style="width:28%">Line</th><th>What to put</th></tr>
+  <tr><td><code>DATABASE_URL</code></td><td><code>"mysql://ticketing:YOUR-DB-PASSWORD@localhost:3306/ticketing"</code> — with the password from step 4.</td></tr>
+  <tr><td><code>JWT_SECRET</code></td><td>The long secret key you just made, between the quotes. <b>The app refuses to start with the example value.</b></td></tr>
+  <tr><td><code>ADMIN_NAME</code></td><td>The admin's name, e.g. <code>"Office Admin"</code></td></tr>
+  <tr><td><code>ADMIN_EMAIL</code></td><td>The admin's login email, e.g. <code>"admin@office.local"</code></td></tr>
+  <tr><td><code>ADMIN_PASSWORD</code></td><td>A <b>temporary</b> password (at least 8 characters). The admin changes it at first login.</td></tr>
+  <tr><td>Leave the rest</td><td><code>PORT=5000</code>, <code>SESSION_TIMEOUT_MINUTES=10</code> (auto-logout), <code>IDLE_ALERT_AFTER_MINUTES=120</code> / <code>IDLE_ALERT_REPEAT_MINUTES=60</code> ("no tasks" alerts) can stay as they are.</td></tr>
+</table>
+<ol class="steps" start="4" style="counter-reset: s 3"><li><b>Save</b> and close Notepad.</li></ol>
+<div class="warn"><b>Keep <code>.env</code> private.</b> It contains the passwords — never send it by email or WhatsApp, and don't copy it to a USB stick you lend out.</div>
+</div>
+
+<!-- 7 + 8 -->
+<div class="part">
+<div class="part-title"><div class="tag">Step 7</div><h2>Install, build and create the admin</h2><p>One double-click, then one command.</p></div>
+<ol class="steps">
+  <li>In <code>C:\MITOfficeTasks</code> double-click <b><code>update-office.bat</code></b>. It runs four steps (takes a few minutes, needs internet):
+    <pre>[1/4] Installing server packages...
+[2/4] Updating the database tables...
+[3/4] Preparing the database client...
+[4/4] Building the website...
+Done. Now run start-office.bat</pre>
+    It must end with <b>Done</b>. If it stops with an error, read the message: usually the <code>DATABASE_URL</code> password is wrong (step 6) or MySQL isn't running.</li>
+  <li>Create the admin account — in Command Prompt:
+    <pre>cd /d C:\MITOfficeTasks\server
+npm run db:seed</pre>
+  </li>
+</ol>
+
+<div class="part-title" style="margin-top:16pt"><div class="tag">Step 8</div><h2>Start the app</h2><p>And check it on this PC.</p></div>
+<ol class="steps">
+  <li>Double-click <b><code>start-office.bat</code></b>. A window opens and shows the addresses, for example:
+    <pre>Starting MIT Office Tasks... keep this window open. Close it to stop the server.
+App/API running:  http://localhost:5000
+On the office network:  http://192.168.1.20:5000</pre>
+  </li>
+  <li>Write down the <b>office network address</b> — that's the address everyone will use.</li>
+  <li>On this PC open <b><code>http://localhost:5000</code></b> in Chrome or Edge. The login page should appear:</li>
+</ol>
+<figure><img src="img/01-login.png" alt=""><figcaption>If you see this page, the app is installed correctly</figcaption></figure>
+<div class="note"><b>If the window says "JWT_SECRET is weak or still the example value"</b>, the secret key in <code>.env</code> wasn't changed — do step 6.2 again. If it says ".env is missing" or "website is not built", repeat step 6 or 7.</div>
+</div>
+
+<!-- 9 -->
+<div class="part">
+<div class="part-title"><div class="tag">Step 9</div><h2>Let the other PCs connect</h2><p>Firewall, network type and a fixed address.</p></div>
+<h3>9.1 Network type: Private</h3>
+<p>Settings → Network &amp; internet → (Ethernet or Wi-Fi) → your network → Network profile type → <b>Private network</b>.</p>
+<h3>9.2 Allow the app through the Windows Firewall</h3>
+<p>Start → type <i>PowerShell</i> → right-click → <b>Run as administrator</b>, then run:</p>
+<pre>New-NetFirewallRule -DisplayName "MIT Office Tasks (port 5000)" -Direction Inbound -Protocol TCP -LocalPort 5000 -Action Allow -Profile Private</pre>
+<p>This opens only port 5000, and only on private (office) networks.</p>
+<h3>9.3 Give the server PC a fixed address</h3>
+<p>In the office <b>router's settings page</b>, find <b>DHCP reservation</b> / <b>Address reservation</b> and reserve the server PC's current IP address (e.g. 192.168.1.20). Otherwise the address can change after a restart and the bookmarks stop working.</p>
+<h3>9.4 Test from another PC</h3>
+<ol class="steps">
+  <li>On another computer on the same network, open <code>http://192.168.1.20:5000</code> (your address from step 8).</li>
+  <li>The login page appears → done. Create a <b>bookmark</b> or desktop shortcut called "MIT Office Tasks" on each PC.</li>
+</ol>
+<div class="note"><b>Doesn't open?</b> Check: the <code>start-office.bat</code> window is still open on the server PC · both PCs are on the same network · the network is Private · the firewall rule was added · you typed <code>http://</code> and <code>:5000</code>.</div>
+</div>
+
+<!-- 10 -->
+<div class="part">
+<div class="part-title"><div class="tag">Step 10</div><h2>Start automatically + daily backup</h2><p>So nobody has to remember.</p></div>
+<h3>10.1 Start the app when the PC turns on</h3>
+<ol class="steps">
+  <li>Close the <code>start-office.bat</code> window (this stops the app for now).</li>
+  <li>Start → <b>Task Scheduler</b> → on the right, <b>Create Task…</b> (not "Basic Task").</li>
+  <li><b>General</b> tab: Name <code>MIT Office Tasks</code> · tick <b>Run whether user is logged on or not</b> · tick <b>Run with highest privileges</b>.</li>
+  <li><b>Triggers</b> tab → New → Begin the task: <b>At startup</b> → OK.</li>
+  <li><b>Actions</b> tab → New → Start a program → Program: <code>C:\MITOfficeTasks\start-office.bat</code> → OK.</li>
+  <li><b>Settings</b> tab: <b>untick</b> "Stop the task if it runs longer than…" → OK, and enter the Windows password when asked.</li>
+  <li><b>Restart the PC</b>. Without logging in, open the address from another PC — the login page should appear.</li>
+</ol>
+<div class="note">When it runs this way there is no window. To stop it: Task Scheduler → MIT Office Tasks → <b>End</b>. To start it again: <b>Run</b>.</div>
+
+<h3>10.2 Daily database backup</h3>
+<ol class="steps">
+  <li>In <code>C:\MITOfficeTasks\server</code> create a new text file named <b><code>backup.cnf</code></b> (Notepad → Save as → "All files") containing:
+    <pre>[client]
+user=ticketing
+password="YOUR-DB-PASSWORD"
+host=localhost
+port=3306</pre></li>
+  <li>Double-click <b><code>backup-db.bat</code></b> once. It should print <code>Backup saved: C:\MITOfficeTasks\backups\ticketing-&lt;date&gt;.sql</code>.</li>
+  <li>Task Scheduler → Create Task… → Name <code>MIT Office Tasks backup</code> · Trigger <b>Daily</b> at e.g. 7:00 pm · Action <code>C:\MITOfficeTasks\backup-db.bat</code>.</li>
+  <li>Backups older than 30 days are deleted automatically. <b>Every week, copy the <code>backups</code> folder to a USB drive or another PC</b> — a backup on the same disk doesn't help if the disk fails.</li>
+</ol>
+<div class="note"><b>Restoring</b> (only if data was lost): MySQL Workbench → Server → <b>Data Import</b> → Import from Self-Contained File → choose the <code>.sql</code> file → Start Import. Then restart the app.</div>
+</div>
+
+<!-- 11 -->
+<div class="part">
+<div class="part-title"><div class="tag">Step 11</div><h2>First login and adding people</h2><p>Done by the admin.</p></div>
+<ol class="steps">
+  <li>Open the app and log in with <code>ADMIN_EMAIL</code> and the temporary <code>ADMIN_PASSWORD</code> from step 6.</li>
+  <li>Click the <b>key icon</b> next to your name (bottom left) and <b>change the password</b>. The temporary one stops working.</li>
+  <li>Open <b>Users</b> → <b>+ Add person</b>: add the <b>managers</b> first (role Manager), then the <b>employees</b> (role Employee, and choose who they report to).</li>
+  <li>For each person click <b>Generate</b> for a starting password and give it to them <b>in person</b>. They change it with the key icon.</li>
+  <li>Test: give one employee a task, check that the bell shows it on their side, then delete the test task.</li>
+  <li>Explain the app to everyone with the <b>MIT Office Tasks — User Guide</b>.</li>
+</ol>
+<figure><img src="img/08-change-password.png" alt=""><figcaption>Changing the password (key icon next to your name)</figcaption></figure>
+
+<h3>Final checklist</h3>
+<ul class="check">
+  <li>The login page opens from at least two other PCs</li>
+  <li>Admin password changed; the temporary password no longer works</li>
+  <li>The app starts by itself after a restart</li>
+  <li><code>backup-db.bat</code> ran once; the daily backup task exists</li>
+  <li>The office knows: the server PC must stay on, and where the backups are</li>
+  <li>Root password, database password and <code>.env</code> are kept by the owner / IT only</li>
+</ul>
+</div>
+
+<!-- Care -->
+<div class="part">
+<div class="part-title"><div class="tag">After installation</div><h2>Day-to-day care</h2><p>What to do when something goes wrong.</p></div>
+<table>
+  <tr><th style="width:34%">Situation</th><th>What to do</th></tr>
+  <tr><td>Nobody can open the app</td><td>Is the server PC on? Task Scheduler → MIT Office Tasks → is it Running? Try <code>http://localhost:5000</code> on the server PC itself. Restart the PC if needed.</td></tr>
+  <tr><td>Only one PC can't open it</td><td>Is that PC on the office network? Is the address correct (with <code>http://</code> and <code>:5000</code>)?</td></tr>
+  <tr><td>"Can't reach database" / errors after a restart</td><td>Start → <b>Services</b> → <b>MySQL80</b> → Start, and set Startup type to <b>Automatic</b>.</td></tr>
+  <tr><td>Someone forgot their password</td><td>Their manager or the admin → Users → the person → <b>Reset password</b>.</td></tr>
+  <tr><td>The admin forgot the admin password</td><td>Put a new temporary password in <code>ADMIN_PASSWORD</code> in <code>.env</code> (and the admin's login email in <code>ADMIN_EMAIL</code>), then in Command Prompt run <code>cd /d C:\MITOfficeTasks\server</code> and <code>npm run admin:reset-password</code>. Log in with it and change it again with the key icon.</td></tr>
+  <tr><td>Someone leaves</td><td>Users → <b>Deactivate</b> → move their open tasks to someone else. Their history is kept.</td></tr>
+  <tr><td>Installing a new version</td><td>Take a backup · stop the app (Task Scheduler → End) · replace the files <b>except</b> <code>server\.env</code> and <code>server\backup.cnf</code> · run <code>update-office.bat</code> · start the app (Task Scheduler → Run).</td></tr>
+  <tr><td>Moving to a new server PC</td><td>Do steps 1–9 on the new PC, copy <code>server\.env</code> and <code>server\backup.cnf</code>, restore the latest backup (10.2), then step 10.1. Update the bookmarks if the address changed.</td></tr>
+</table>
+<div class="warn"><b>Don't</b> run the developer test command <code>npm run test:api</code> on the office server — it creates and deletes test users and is only meant for development.</div>
+<p style="margin-top:18pt;color:#64748b;font-size:9pt;text-align:center">MIT Office Tasks · A project at myG Institute of Technology (MIT)</p>
+</div>
+
+</body>
+</html>

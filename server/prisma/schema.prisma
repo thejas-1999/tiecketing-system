@@ -1,0 +1,139 @@
+// Ticketing System - database schema (MySQL)
+// All DateTime values are stored in UTC; convert to IST in the frontend.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  admin
+  manager
+  employee
+}
+
+enum Priority {
+  low
+  medium
+  high
+}
+
+enum TaskStatus {
+  pending
+  in_progress
+  completed
+}
+
+enum LogoutType {
+  manual
+  auto
+}
+
+enum NotificationType {
+  task_assigned // new task, or a task reassigned to you
+  task_overdue // deadline passed (to assigner + manager + admin)
+  task_completed // your assigned task was completed
+  task_updated // your task's deadline/title/priority changed, or it was reopened
+  task_unassigned // a task was moved away from you or deleted
+  employee_idle // an employee has been logged in with no tasks for a while (to their manager)
+}
+
+// ---------- Users (admin / manager / employee) ----------
+model User {
+  id           Int     @id @default(autoincrement())
+  name         String
+  email        String  @unique
+  passwordHash String  @map("password_hash")
+  role         Role    @default(employee)
+  position     String?
+  isActive     Boolean @default(true) @map("is_active")
+
+  // Last "has no tasks" alert sent to their manager (so it repeats at most once an hour)
+  idleAlertedAt DateTime? @map("idle_alerted_at")
+
+  // Employee -> their manager (team)
+  reportsToId Int?   @map("reports_to")
+  reportsTo   User?  @relation("Team", fields: [reportsToId], references: [id], onDelete: SetNull)
+  teamMembers User[] @relation("Team")
+
+  // Who created this user
+  createdById  Int?   @map("created_by")
+  createdBy    User?  @relation("CreatedUsers", fields: [createdById], references: [id], onDelete: SetNull)
+  createdUsers User[] @relation("CreatedUsers")
+
+  tasksAssignedToMe Task[]         @relation("AssignedTo")
+  tasksIAssigned    Task[]         @relation("AssignedBy")
+  sessions          Session[]
+  notifications     Notification[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([role])
+  @@index([reportsToId])
+  @@map("users")
+}
+
+// ---------- Login / logout sessions (attendance) ----------
+model Session {
+  id         Int         @id @default(autoincrement())
+  userId     Int         @map("user_id")
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  loginAt    DateTime    @default(now()) @map("login_at")
+  logoutAt   DateTime?   @map("logout_at")
+  lastSeenAt DateTime    @default(now()) @map("last_seen_at")
+  logoutType LogoutType? @map("logout_type")
+
+  @@index([userId, loginAt])
+  @@index([logoutAt])
+  @@map("sessions")
+}
+
+// ---------- Tasks ----------
+model Task {
+  id          Int        @id @default(autoincrement())
+  title       String
+  description String?    @db.Text
+  priority    Priority   @default(medium)
+  status      TaskStatus @default(pending)
+  deadline    DateTime
+
+  assignedToId Int  @map("assigned_to")
+  assignedTo   User @relation("AssignedTo", fields: [assignedToId], references: [id])
+  assignedById Int  @map("assigned_by")
+  assignedBy   User @relation("AssignedBy", fields: [assignedById], references: [id])
+
+  startedAt       DateTime? @map("started_at")
+  completedAt     DateTime? @map("completed_at")
+  overdueNotified Boolean   @default(false) @map("overdue_notified")
+
+  notifications Notification[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([assignedToId, status])
+  @@index([assignedById])
+  @@index([deadline, status])
+  @@map("tasks")
+}
+
+// ---------- Notifications / alerts ----------
+model Notification {
+  id          Int              @id @default(autoincrement())
+  recipientId Int              @map("recipient_id")
+  recipient   User             @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  taskId      Int?             @map("task_id")
+  task        Task?            @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  type        NotificationType
+  message     String           @db.VarChar(500)
+  isRead      Boolean          @default(false) @map("is_read")
+  createdAt   DateTime         @default(now()) @map("created_at")
+
+  @@index([recipientId, isRead])
+  @@map("notifications")
+}

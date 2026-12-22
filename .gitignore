@@ -1,0 +1,21 @@
+# Never commit secrets
+.env
+**/.env
+server/backup.cnf
+
+# Installed packages / builds
+node_modules/
+client/dist/
+coverage/
+.vite/
+
+# Local data
+backups/
+*.log
+
+# Editors / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db

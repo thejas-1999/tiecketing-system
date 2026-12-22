@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MIT Office Tasks — User Guide for Employees and Managers</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ============ COVER ============ -->
+<div class="cover">
+  <div class="logo"><span>M</span><span>MIT Office Tasks</span></div>
+  <div>
+    <h1>User Guide</h1>
+    <div class="sub">How employees and managers use MIT Office Tasks every day — tasks, deadlines, notifications, attendance and reports.</div>
+    <div class="who"><span>Part A · Employees</span><span>Part B · Managers</span><span>Part C · Quick answers</span></div>
+  </div>
+  <div class="foot">
+    For the admin: use this guide to explain the app to your team. Screenshots show sample data.<br>
+    A project at myG Institute of Technology (MIT) · Version 1.0 · December 2026
+  </div>
+</div>
+
+<!-- ============ CONTENTS ============ -->
+<h2>Contents</h2>
+<div class="toc">
+  <div><b>Getting started — everyone</b>
+    1. What the app does<br>2. Opening the app and logging in<br>3. The screen at a glance<br>4. Changing your password<br>5. Logging out &amp; attendance</div>
+  <div><b>Part A — Employees</b>
+    A1. Your dashboard<br>A2. Your tasks: Start → Mark complete<br>A3. Notifications (the bell)<br>A4. Your attendance<br>A5. Using it on your phone<br>A6. Your daily routine</div>
+  <div><b>Part B — Managers</b>
+    B1. Your team dashboard<br>B2. The Tasks page<br>B3. Giving someone a task<br>B4. Following up a task<br>B5. Your notifications<br>B6. My Team: adding and managing people<br>B7. "No tasks": who is free<br>B8. Team attendance<br>B9. Reports and Excel downloads<br>B10. Your daily routine</div>
+  <div><b>Part C — Quick answers</b>
+    Who can do what · Common questions · Who to contact</div>
+</div>
+
+<div class="note"><b>For the admin explaining this:</b> a good order is — show everyone "Getting started" together (10 min), then Part A to the employees, and Part B to the managers. Fill in the contact box on the last page before printing.</div>
+
+<h3>1. What the app does</h3>
+<p><b>MIT Office Tasks</b> is our office's task board. Managers give tasks with a deadline; employees start them and mark them complete; everyone gets a notification when something changes. The app also records <b>attendance automatically</b> from the time you are logged in — there is no separate punch-in.</p>
+<p>It runs only on our office network. Nothing to install — you just open it in Chrome or Edge.</p>
+
+<!-- ============ GETTING STARTED ============ -->
+<h3>2. Opening the app and logging in</h3>
+<div class="side">
+  <div>
+    <ol class="steps">
+      <li>Open <b>Chrome</b> or <b>Edge</b> on your office computer.</li>
+      <li>Go to the address the admin gives you, for example <code>http://192.168.1.20:5000</code>.
+        Save it as a <b>bookmark</b> so you don't have to type it again.</li>
+      <li>Type your <b>email</b> and <b>password</b> (the admin or your manager gives you these the first time), then click <b>Sign in</b>.</li>
+      <li>Change your password straight away — see section 4.</li>
+    </ol>
+    <div class="warn"><b>Note:</b> after 10 wrong passwords within 15 minutes, the login is blocked for up to 15 minutes. Wait and try again, or ask your manager to reset your password.</div>
+  </div>
+  <figure><img src="img/01-login.png" alt=""><figcaption>The login page</figcaption></figure>
+</div>
+
+<h3>3. The screen at a glance</h3>
+<figure><img src="img/02-emp-dashboard.png" alt=""><figcaption>The main screen (an employee's dashboard)</figcaption></figure>
+<table>
+  <tr><th style="width:32%">Where</th><th>What it is</th></tr>
+  <tr><td><b>Menu</b> (left side)</td><td>Dashboard, Tasks, Attendance, Reports — and for managers, My Team. On a phone, tap ☰ at the top to open it.</td></tr>
+  <tr><td><b>Bell</b> (top right)</td><td>Your notifications. The red number is how many you haven't read.</td></tr>
+  <tr><td><b>Your name</b> (bottom left)</td><td>The <b>key icon</b> changes your password; the <b>arrow icon</b> logs you out.</td></tr>
+</table>
+
+<h3>4. Changing your password</h3>
+<div class="side">
+  <div>
+    <ol class="steps">
+      <li>Click the <b>key icon</b> next to your name (bottom left).</li>
+      <li>Type your <b>current password</b>, then the <b>new password twice</b> (at least 8 characters).</li>
+      <li>Click <b>Change password</b>.</li>
+    </ol>
+    <p>You stay logged in on this computer. If your account is open anywhere else, it is logged out there — useful if you think someone else knows your password.</p>
+    <div class="tip"><b>Tip:</b> never share your password. Everything you do in the app is recorded under your name.</div>
+  </div>
+  <figure><img src="img/08-change-password.png" alt=""><figcaption>Change your password</figcaption></figure>
+</div>
+
+<h3>5. Logging out &amp; how attendance works</h3>
+<ul>
+  <li><b>Attendance is automatic:</b> the time you are logged in is your working time. Log in when you start work and keep the app open (a browser tab is enough).</li>
+  <li><b>End of the day:</b> click the <b>log-out arrow</b> next to your name. If you just close the browser, you are logged out automatically after about <b>10 minutes</b>.</li>
+  <li>Having the app open in two tabs does <b>not</b> count twice.</li>
+  <li>All times are shown in <b>Indian time (IST)</b>.</li>
+</ul>
+
+<!-- ============ PART A ============ -->
+<div class="part">
+<div class="part-title"><div class="tag">Part A</div><h2>For employees</h2><p>See your tasks, start them, mark them complete — and keep an eye on deadlines.</p></div>
+
+<h3>A1. Your dashboard</h3>
+<p>The first screen after logging in shows your work at a glance (see the picture in section 3):</p>
+<ul>
+  <li><b>Red banner</b> — tasks that are past their deadline. Deal with these first.</li>
+  <li><b>Open tasks · Overdue · Due today · Completed</b> — your numbers for today and this week.</li>
+  <li><b>Coming up</b> — your next deadlines. Click a task to open it.</li>
+  <li><b>My hours</b> — how long you have been logged in today and this week.</li>
+</ul>
+
+<h3>A2. Your tasks: Start → Mark complete</h3>
+<p>Click <b>My Tasks</b> in the menu. Each task moves through three steps:</p>
+<p style="text-align:center;font-size:11pt"><span class="pill p-pending">Pending</span> &nbsp;→&nbsp; click <b>Start</b> &nbsp;→&nbsp; <span class="pill p-progress">In Progress</span> &nbsp;→&nbsp; click <b>Mark complete</b> &nbsp;→&nbsp; <span class="pill p-done">Completed</span></p>
+<figure><img src="img/03-emp-tasks.png" alt=""><figcaption>My tasks — the overdue task is highlighted in red with "Deadline passed"</figcaption></figure>
+<ul>
+  <li>Use the tabs <b>All · Pending · In Progress · Completed · Overdue</b>, the search box and the priority filter to find a task.</li>
+  <li><b>Priority</b>: <span class="pill p-late">High</span> do first, then Medium, then Low.</li>
+  <li><b>Start</b> a task when you begin working on it — your manager sees that you're on it.</li>
+  <li>Click <b>Mark complete</b> only when the work is really finished. Your manager is notified at once.</li>
+</ul>
+
+<h3>Opening a task</h3>
+<p>Click a task's title to see everything about it: the full description, deadline, who gave it to you and when it was created, started and completed.</p>
+<figure><img src="img/04-emp-task-detail.png" alt=""><figcaption>Task details — the button at the bottom does the next step (here: Start)</figcaption></figure>
+<div class="warn"><b>Made a mistake?</b> You can only move a task forward. If you marked something complete by accident, or the deadline is not realistic, tell your manager — they can reopen the task or change the deadline.</div>
+
+<h3>A3. Notifications (the bell)</h3>
+<div class="side">
+  <div>
+    <p>Click the <b>bell</b> (top right). You are notified when:</p>
+    <ul>
+      <li>you get a <b>new task</b>, or a task is moved to you;</li>
+      <li>a task's <b>deadline, title or priority changes</b>, or it is reopened;</li>
+      <li>a task is <b>moved away</b> from you or deleted.</li>
+    </ul>
+    <p>A task past its deadline is marked in red with <span class="pill p-late">Deadline passed</span> on your dashboard and task list.</p>
+    <p>Click a notification to open that task. <b>Mark all read</b> clears the red number. The bell checks for new notifications every 30 seconds.</p>
+  </div>
+  <figure><img src="img/06-emp-bell.png" alt=""><figcaption>Unread notifications have a blue dot</figcaption></figure>
+</div>
+
+<h3>A4. Your attendance</h3>
+<p>Click <b>My Attendance</b> in the menu. Choose <b>Today · This week · This month · Last 30 days</b> (or pick dates). You see the days you were present, your total and average hours, and each day's first login and last logout.</p>
+<figure><img src="img/07-emp-attendance.png" alt=""><figcaption>My attendance — "still working" means you are logged in right now</figcaption></figure>
+<p>The <b>Daily report</b> and <b>Login sessions</b> buttons download the same information as an Excel (CSV) file.</p>
+
+<h3>A5. Using it on your phone</h3>
+<div class="side">
+  <div>
+    <p>The app works on a phone too, as long as the phone is on the <b>office Wi-Fi</b>. Open the same address in the phone's browser.</p>
+    <ul>
+      <li>Tap <b>☰</b> (top left) to open the menu.</li>
+      <li>Tasks are shown as cards with big <b>Start</b> / <b>Mark complete</b> buttons.</li>
+      <li>Tip: in Chrome, use <b>⋮ → Add to Home screen</b> to get an icon like an app.</li>
+    </ul>
+    <div class="note"><b>Remember:</b> time is counted while the app is open on <i>any</i> device — log out on your phone too when you leave.</div>
+  </div>
+  <figure class="phone"><img src="img/09-emp-phone.png" alt=""><figcaption>My tasks on a phone</figcaption></figure>
+</div>
+
+<h3>A6. Your daily routine</h3>
+<ul class="check">
+  <li><b>Morning:</b> log in, check the bell and the red banner for overdue tasks.</li>
+  <li>Click <b>Start</b> on the task you are working on.</li>
+  <li>When it's done, click <b>Mark complete</b>, then start the next one.</li>
+  <li>No tasks left? Tell your manager — they also get an automatic alert if you are free for a long time.</li>
+  <li><b>Evening:</b> log out (arrow next to your name).</li>
+</ul>
+</div>
+
+<!-- ============ PART B ============ -->
+<div class="part">
+<div class="part-title"><div class="tag">Part B</div><h2>For managers</h2><p>Give tasks to your team, follow them up, see who is free, and check attendance and reports.</p></div>
+<p>As a manager you see <b>your own team</b> (the people who report to you) and the tasks you gave. Everything in Part A applies to you too — the admin can also give <i>you</i> tasks, which appear on the Tasks page.</p>
+
+<h3>B1. Your team dashboard</h3>
+<figure><img src="img/10-mgr-dashboard.png" alt=""><figcaption>Manager dashboard — overdue tasks, what's coming up, your hours and who in your team is online</figcaption></figure>
+<ul>
+  <li>The <b>red banner</b> shows team tasks past their deadline — follow up or reassign them.</li>
+  <li><b>Coming up</b> lists the next deadlines with who is working on them.</li>
+  <li><b>My team</b> shows how many people you have and how many are online now.</li>
+</ul>
+
+<h3>B2. The Tasks page</h3>
+<figure><img src="img/11-mgr-tasks.png" alt=""><figcaption>All tasks of your team, with who each one is assigned to</figcaption></figure>
+<p>Filter by status tab, priority, or <b>person</b> (the "Anyone" box), or search by title. Overdue tasks are highlighted in red.</p>
+
+<h3>B3. Giving someone a task</h3>
+<div class="side">
+  <div>
+    <ol class="steps">
+      <li>On the <b>Tasks</b> page click <b>+ New task</b>.</li>
+      <li>Write a clear <b>Title</b> and, if useful, a <b>Description</b> (what "done" means).</li>
+      <li>Choose the <b>Deadline</b> (date and time, Indian time) and the <b>Priority</b>.</li>
+      <li>In <b>Assign to</b> choose the person.</li>
+      <li>Click <b>Create task</b>. The person is notified immediately.</li>
+    </ol>
+    <div class="tip"><b>Tip:</b> one task = one piece of work with one deadline. Split big jobs into smaller tasks — it makes progress and reports much clearer.</div>
+  </div>
+  <figure><img src="img/12-mgr-new-task.png" alt=""><figcaption>The New task form</figcaption></figure>
+</div>
+
+<h3>B4. Following up a task</h3>
+<figure><img src="img/13-mgr-task-detail.png" alt=""><figcaption>A task you gave: you can set any status, edit it or delete it</figcaption></figure>
+<ul>
+  <li><b>Status</b> — because you gave the task, you can set any status, for example <b>reopen</b> a task that was marked complete too early.</li>
+  <li><b>Edit</b> — change the title, description, priority, <b>deadline</b>, or move the task to <b>someone else</b> (both people are notified).</li>
+  <li><b>Delete</b> — only for tasks given by mistake. Completed work should stay for the reports.</li>
+</ul>
+<div class="note"><b>Overdue alerts:</b> when a deadline passes, you and the admin are notified automatically (once per task). The employee sees the task in red as "Deadline passed".</div>
+
+<h3>B5. Your notifications</h3>
+<figure><img src="img/14-mgr-bell.png" alt=""><figcaption>A manager's bell: a "no tasks" alert, a deadline passed, and completed tasks</figcaption></figure>
+<table>
+  <tr><th style="width:28%">Notification</th><th>What to do</th></tr>
+  <tr><td><b>… completed "…"</b></td><td>Check the work; reopen the task if something is missing.</td></tr>
+  <tr><td><b>Deadline passed</b></td><td>Talk to the person; change the deadline or move the task.</td></tr>
+  <tr><td><b>… has no tasks</b></td><td>That person has been logged in for over 2 hours with nothing to do — give them a task (see B7).</td></tr>
+</table>
+
+<h3>B6. My Team: adding and managing people</h3>
+<figure><img src="img/15-mgr-team.png" alt=""><figcaption>My Team — everyone who reports to you</figcaption></figure>
+<p><b>Add someone:</b> click <b>+ Add team member</b>, fill in the name, job title and email, and set a starting password (<b>Generate</b> makes a strong one, <b>Show</b> lets you read it). Give the password to the person <b>in person</b> and ask them to change it at first login.</p>
+<figure><img src="img/17-mgr-add-member.png" alt=""><figcaption>Adding a team member — they join your team as an employee</figcaption></figure>
+
+<p><b>Click a person</b> to see their details and open tasks, and to:</p>
+<figure><img src="img/18-mgr-person.png" alt=""><figcaption>A team member's details</figcaption></figure>
+<ul>
+  <li><b>Edit</b> — fix their name or job title (only the admin changes emails and roles).</li>
+  <li><b>Reset password</b> — when they forget it. They are logged out everywhere and must use the new one.</li>
+  <li><b>Move open tasks</b> — hand all their unfinished work to someone else (e.g. during leave).</li>
+  <li><b>Deactivate</b> — when someone leaves. See below.</li>
+</ul>
+
+<h3>When someone leaves: Deactivate</h3>
+<div class="side">
+  <div>
+    <p>Deactivating logs the person out at once and stops them logging in. Their history (tasks, attendance) is kept, and they can be reactivated later.</p>
+    <p>If they still have unfinished tasks, the app <b>warns you</b> and lists them. Choose:</p>
+    <ul>
+      <li><b>Move them to someone else</b> (recommended) — pick the person; they are notified for each task; or</li>
+      <li><b>Keep them assigned</b> — nobody works on them, and overdue alerts will remind you.</li>
+    </ul>
+  </div>
+  <figure><img src="img/19-mgr-deactivate.png" alt=""><figcaption>The warning before deactivating</figcaption></figure>
+</div>
+
+<h3>B7. "No tasks": who is free right now</h3>
+<figure><img src="img/16-mgr-free.png" alt=""><figcaption>My Team → No tasks</figcaption></figure>
+<p>On <b>My Team</b>, open the <b>No tasks</b> tab. It lists team members with no unfinished tasks, and shows:</p>
+<ul>
+  <li><b>Free since</b> — when they finished their last task;</li>
+  <li><b>Logged in meanwhile</b> — how much of that time they actually had the app open (orange after 2 hours), and whether they are <b>online now</b>;</li>
+  <li><b>Last task finished</b>.</li>
+</ul>
+<p>Click <b>Give a task</b> — the New task form opens with that person already chosen.</p>
+<div class="note"><b>Automatic alert:</b> if an employee is logged in for <b>more than 2 hours with no task</b>, you get a "has no tasks" notification, repeated <b>every hour</b> until they get a task or log out. Time when they are logged out is not counted.</div>
+
+<h3>B8. Team attendance</h3>
+<figure><img src="img/20-mgr-attendance.png" alt=""><figcaption>Attendance — who is online now, and hours per person</figcaption></figure>
+<ul>
+  <li><b>Online now</b> shows who is logged in and since when; "Not logged in" lists the others.</li>
+  <li>Choose a date range; click a person's row to see their days (first login, last logout, hours).</li>
+  <li><b>Daily report</b> and <b>Login sessions</b> download Excel (CSV) files for your records.</li>
+</ul>
+
+<h3>B9. Reports and Excel downloads</h3>
+<figure><img src="img/21-mgr-reports.png" alt=""><figcaption>Reports for the last 30 days</figcaption></figure>
+<ul>
+  <li><b>Totals:</b> tasks assigned, completed (on time / late), <b>on-time rate</b>, average time to finish, overdue now.</li>
+  <li><b>By person:</b> the same numbers for each team member. Click a name to see only their tasks.</li>
+  <li>Below: the tasks due in the chosen dates, with their result.</li>
+  <li><b>Performance</b> and <b>Task list</b> download the report as Excel (CSV) — handy for monthly reviews.</li>
+</ul>
+
+<h3>B10. Your daily routine</h3>
+<ul class="check">
+  <li><b>Morning:</b> dashboard → red banner (overdue) → follow up.</li>
+  <li>Check <b>No tasks</b> and give work to anyone who is free.</li>
+  <li>React to the bell: check completed work, handle passed deadlines.</li>
+  <li><b>Weekly:</b> look at <b>Reports</b> (on-time rate per person) and attendance.</li>
+</ul>
+</div>
+
+<!-- ============ PART C ============ -->
+<div class="part">
+<div class="part-title"><div class="tag">Part C</div><h2>Quick answers</h2><p>Who can do what, and the questions people ask most.</p></div>
+
+<h3>Who can do what</h3>
+<table>
+  <tr><th style="width:40%"></th><th>Employee</th><th>Manager</th><th>Admin</th></tr>
+  <tr><td>See tasks</td><td>Own tasks</td><td>Own team + tasks given to them</td><td>All</td></tr>
+  <tr><td>Start / complete own tasks</td><td>✔</td><td>✔</td><td>—</td></tr>
+  <tr><td>Create &amp; assign tasks</td><td>—</td><td>To own team</td><td>To anyone</td></tr>
+  <tr><td>Edit, reassign, reopen, delete a task</td><td>—</td><td>Tasks they gave</td><td>Any task</td></tr>
+  <tr><td>Add people, reset passwords, deactivate</td><td>—</td><td>Own team (as employees)</td><td>Everyone</td></tr>
+  <tr><td>Change emails, roles, who reports to whom</td><td>—</td><td>—</td><td>✔</td></tr>
+  <tr><td>Attendance &amp; reports</td><td>Own</td><td>Own team</td><td>Everyone</td></tr>
+  <tr><td>"No tasks" view and alerts</td><td>—</td><td>Own team</td><td>Managers &amp; employees</td></tr>
+</table>
+
+<h3>Common questions</h3>
+<table>
+  <tr><th style="width:38%">Question</th><th>Answer</th></tr>
+  <tr><td>I forgot my password.</td><td>Ask your manager (or the admin) to <b>Reset password</b>. Change it with the key icon after logging in.</td></tr>
+  <tr><td>The page doesn't open.</td><td>Check you are on the <b>office network / Wi-Fi</b> and using the right address. If nobody can open it, tell the admin — the office server PC may be off.</td></tr>
+  <tr><td>It says my session ended.</td><td>You were logged out (browser closed for 10+ minutes, password changed, or long inactivity). Just log in again.</td></tr>
+  <tr><td>I marked a task complete by mistake.</td><td>Ask the manager who gave it — they can reopen it.</td></tr>
+  <tr><td>The deadline is impossible.</td><td>Tell your manager before it passes; they can change it. The change is sent to you as a notification.</td></tr>
+  <tr><td>My hours look too low.</td><td>Only time with the app open counts. Log in when you start work and keep a tab open.</td></tr>
+  <tr><td>I don't see a task my manager mentioned.</td><td>Check the <b>All</b> tab and clear the search box. If it's still missing, it may have been given to someone else.</td></tr>
+  <tr><td>Can I use it from home?</td><td>No — it only works inside the office network. This keeps the data in the office.</td></tr>
+</table>
+
+<h3>Who to contact</h3>
+<table>
+  <tr><td style="width:38%"><b>App address</b></td><td><span class="fill">&nbsp;</span></td></tr>
+  <tr><td><b>Admin (accounts, problems)</b></td><td><span class="fill">&nbsp;</span></td></tr>
+  <tr><td><b>Phone / extension</b></td><td><span class="fill">&nbsp;</span></td></tr>
+</table>
+<p style="margin-top:18pt;color:#64748b;font-size:9pt;text-align:center">MIT Office Tasks · A project at myG Institute of Technology (MIT)</p>
+</div>
+
+</body>
+</html>
