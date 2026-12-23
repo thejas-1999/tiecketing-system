@@ -11,7 +11,6 @@ const managerDashboard: Dashboard = {
   upcoming: [{ id: 5, title: 'Prepare sales report', priority: 'high', status: 'pending', deadline: '2030-01-15T12:30:00.000Z', assignedTo: { id: 3, name: 'Priya Sharma' } }],
   overdueTasks: [{ id: 6, title: 'Fix printer queue', priority: 'medium', status: 'in_progress', deadline: '2026-12-20T12:30:00.000Z', assignedTo: { id: 4, name: 'Arjun Rao' } }],
   unreadNotifications: 2,
-  myAttendance: { todayMinutes: 125, weekMinutes: 905, daysPresentThisWeek: 2 },
   people: { teamSize: 2, onlineNow: 1 },
   workload: [
     { user: { id: 4, name: 'Arjun Rao', position: 'Tester' }, online: false, open: 3, inProgress: 1, overdue: 2, completedThisWeek: 0 },
@@ -47,11 +46,16 @@ describe('Dashboard', () => {
     expect(screen.getByText('Prepare sales report')).toBeInTheDocument()
   })
 
-  it('shows my hours and the team card', async () => {
+  it('shows the team card, without attendance hours', async () => {
     setup(managerDashboard)
-    expect(await screen.findByText('2h 5m')).toBeInTheDocument() // 125 min today
-    expect(screen.getByText('15h 5m')).toBeInTheDocument() // 905 min this week
-    expect(screen.getByText('My team')).toBeInTheDocument()
+    expect(await screen.findByText('My team')).toBeInTheDocument()
+    expect(screen.queryByText('My hours')).not.toBeInTheDocument()
+  })
+
+  it('admin: a link to people waiting for approval', async () => {
+    setup({ ...managerDashboard, role: 'admin', people: { managers: 2, employees: 5, deactivated: 0, onlineNow: 1, pendingApproval: 2 } })
+    const link = await screen.findByRole('link', { name: /2 waiting for your approval/ })
+    expect(link).toHaveAttribute('href', '/users?show=pending')
   })
 
   it('shows the workload table (person with overdue work first)', async () => {

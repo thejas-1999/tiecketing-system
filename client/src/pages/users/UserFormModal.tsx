@@ -109,9 +109,13 @@ export default function UserFormModal({ me, user, managers, onClose, onSaved }: 
 
     setSaving(true)
     try {
+      let message = editing ? `Saved changes to ${values.name}` : `${values.name} was added. Give them their password in person.`
       if (editing) await api.patch(`/users/${user.id}`, body)
-      else await api.post('/users', body)
-      toast.show(editing ? `Saved changes to ${values.name}` : `${values.name} was added. Give them their password in person.`)
+      else {
+        const res = await api.post<{ message?: string }>('/users', body)
+        if (res?.message) message = res.message // manager: "sent to the admin for approval"
+      }
+      toast.show(message)
       if (editing && user.id === me.id) refreshUser().catch(() => {}) // my own name/email in the menu
       onSaved()
       onClose()

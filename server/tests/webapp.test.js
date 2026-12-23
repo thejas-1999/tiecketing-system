@@ -23,7 +23,7 @@ const get = (url, accept = 'text/html') => fetch(BASE + url, { headers: { Accept
     const html = await r.text();
     check('/ → the app (index.html), never cached', r.status === 200 && html.includes('<div id="root">') && r.headers.get('cache-control') === 'no-cache');
 
-    for (const page of ['/tasks?task=12', '/users?show=free', '/attendance', '/some/deep/link']) {
+    for (const page of ['/tasks?task=12', '/users?show=free', '/reports', '/some/deep/link']) {
       r = await get(page);
       check(`${page} → the app too (so links and refresh work)`, r.status === 200 && (await r.text()).includes('<div id="root">'));
     }

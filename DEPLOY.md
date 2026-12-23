@@ -61,7 +61,7 @@ Time needed: about **30 minutes**. You need a GitHub account with this repo, plu
 
 1. Open the link and log in with `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
 2. Click the **key icon** next to your name and **change the password** straight away. The site is public.
-3. Add a few managers and employees, and give them some tasks. Then the dashboards, alerts, attendance and reports all have something to show.
+3. Add a few managers and employees, and give them some tasks. Then the dashboards, alerts and reports all have something to show.
 4. Share the link and a manager or employee login with the people you're showing it to.
 
 ## Updating the online version

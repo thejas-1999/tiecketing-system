@@ -9,7 +9,7 @@ async function closeStaleSessions() {
   const cutoff = new Date(Date.now() - TIMEOUT_MINUTES * 60 * 1000);
 
   // logout_at = last_seen_at → the last moment we KNOW the user was there,
-  // so attendance hours are accurate (not "when the job happened to run").
+  // (not "when the job happened to run").
   const closed = await prisma.$executeRaw`
     UPDATE sessions
     SET logout_at = last_seen_at, logout_type = 'auto'

@@ -101,7 +101,7 @@ export default function TasksPage() {
   }, [singleError, toast, setParams])
 
   const reloadAll = () => { reload(); if (taskParam && !inList) single.reload() }
-  const { changeStatus, remove, busyId } = useTaskActions(reloadAll)
+  const { changeStatus, remove, passOn, busyId } = useTaskActions(reloadAll)
   const showAssignee = user.role !== 'employee'
   const filtersActive = tab !== 'all' || priority || assignee || search
 
@@ -253,6 +253,7 @@ export default function TasksPage() {
           onStatus={(status) => changeStatus(selected, status)}
           onEdit={() => { setForm({ task: selected }); closeTask() }}
           onDelete={() => { setToDelete(selected); closeTask() }}
+          onPassOn={async (toId, toName) => { if (await passOn(selected, toId, toName)) closeTask() }}
         />
       )}
 

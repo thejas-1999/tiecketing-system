@@ -10,7 +10,7 @@ const otherEmployee = makeUser({ id: 4, role: 'employee', reportsToId: 9 })
 describe('userActions (mirror of the server rules)', () => {
   it('admin can do everything to an active employee', () => {
     expect(userActions(admin, teamEmployee)).toEqual({
-      edit: true, editEmail: true, editRoleManager: true, resetPassword: true, moveTasks: true, deactivate: true, reactivate: false,
+      edit: true, editEmail: true, editRoleManager: true, resetPassword: true, moveTasks: true, deactivate: true, reactivate: false, approve: false,
     })
   })
 

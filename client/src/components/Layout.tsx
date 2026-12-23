@@ -5,7 +5,7 @@ import { NavLink, Outlet, useLocation } from 'react-router'
 import { useAuth } from '../auth/useAuth'
 import { ROLE_LABEL } from '../lib/format'
 import type { Role } from '../types'
-import { ChartIcon, ClockIcon, CloseIcon, HomeIcon, KeyIcon, LogoutIcon, MenuIcon, TasksIcon, UsersIcon } from './icons'
+import { ChartIcon, CloseIcon, HomeIcon, KeyIcon, LogoutIcon, MenuIcon, TasksIcon, UsersIcon } from './icons'
 import { cx } from '../lib/styles'
 import { initials } from '../lib/userRules'
 import NotificationBell from './NotificationBell'
@@ -23,7 +23,6 @@ const NAV: NavItem[] = [
   { to: '/', label: 'Dashboard', icon: HomeIcon, roles: ['admin', 'manager', 'employee'] },
   { to: '/tasks', label: (r) => (r === 'employee' ? 'My Tasks' : 'Tasks'), icon: TasksIcon, roles: ['admin', 'manager', 'employee'] },
   { to: '/users', label: (r) => (r === 'admin' ? 'Users' : 'My Team'), icon: UsersIcon, roles: ['admin', 'manager'] },
-  { to: '/attendance', label: (r) => (r === 'employee' ? 'My Attendance' : 'Attendance'), icon: ClockIcon, roles: ['admin', 'manager', 'employee'] },
   { to: '/reports', label: 'Reports', icon: ChartIcon, roles: ['admin', 'manager', 'employee'] },
 ]
 

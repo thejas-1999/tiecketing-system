@@ -1,4 +1,4 @@
-// "Who can see what" — one place for the rules, used by tasks, attendance, dashboard and reports.
+// "Who can see what" — one place for the rules, used by tasks, dashboard and reports.
 const prisma = require('./prisma');
 const httpError = require('./httpError');
 
@@ -12,13 +12,14 @@ function taskVisibleWhere(user) {
         { assignedById: user.id },
         { assignedToId: user.id },
         { assignedTo: { reportsToId: user.id } },
+        { delegatedById: user.id }, // tasks they passed on, even if that person later changes team
       ],
     };
   }
   return { assignedToId: user.id };
 }
 
-// People (attendance / reports): admin → everyone · manager → self + team · employee → self
+// People (reports): admin → everyone · manager → self + team · employee → self
 function userVisibleWhere(user) {
   if (user.role === 'admin') return {};
   if (user.role === 'manager') return { OR: [{ id: user.id }, { reportsToId: user.id }] };
@@ -29,6 +30,7 @@ function userVisibleWhere(user) {
 async function findVisibleUsers(req, { excludeAdmin = false } = {}) {
   const filters = [userVisibleWhere(req.user)];
   if (excludeAdmin) filters.push({ role: { not: 'admin' } });
+  filters.push({ isApproved: true }); // not people still waiting for approval
   if (req.query.userId) {
     const id = Number(req.query.userId);
     if (!Number.isInteger(id) || id <= 0) throw httpError(400, 'Invalid userId');

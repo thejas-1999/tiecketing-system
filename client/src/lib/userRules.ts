@@ -10,6 +10,7 @@ export interface UserActions {
   moveTasks: boolean
   deactivate: boolean
   reactivate: boolean
+  approve: boolean // admin only — someone a manager added, waiting for approval
 }
 
 export function userActions(me: User, target: User): UserActions {
@@ -18,6 +19,7 @@ export function userActions(me: User, target: User): UserActions {
   // Managers only ever see their own team, but check anyway
   const inScope = isAdmin || target.reportsToId === me.id
   const protectedAccount = target.role === 'admin' || self
+  const pending = target.isApproved === false // added by a manager, not approved yet
 
   return {
     edit: inScope,
@@ -26,7 +28,8 @@ export function userActions(me: User, target: User): UserActions {
     resetPassword: inScope && !self,
     moveTasks: inScope && !self,
     deactivate: inScope && !protectedAccount && target.isActive,
-    reactivate: inScope && !protectedAccount && !target.isActive,
+    reactivate: inScope && !protectedAccount && !target.isActive && !pending,
+    approve: isAdmin && pending,
   }
 }
 

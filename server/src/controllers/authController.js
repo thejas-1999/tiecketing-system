@@ -25,9 +25,10 @@ exports.login = async (req, res) => {
     throw httpError(401, 'Invalid email or password');
   }
   clearFailures(req);
+  if (!user.isApproved) throw httpError(403, "Your account is waiting for the admin's approval. Try again once it's approved.");
   if (!user.isActive) throw httpError(403, 'Your account has been deactivated');
 
-  // 4. Save the LOGIN TIME (creates a row in the sessions table)
+  // 4. Start a login session (logout, "online now" and idle alerts use it)
   const session = await prisma.session.create({ data: { userId: user.id } });
 
   // 5. Create the login token

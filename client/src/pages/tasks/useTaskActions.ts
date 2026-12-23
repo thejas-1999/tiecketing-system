@@ -39,5 +39,22 @@ export function useTaskActions(onChanged: () => void) {
     }
   }
 
-  return { changeStatus, remove, busyId }
+  // Manager: pass a task they were given to a team member (or take it back with their own id)
+  async function passOn(task: Task, toUserId: number, toName: string) {
+    setBusyId(task.id)
+    try {
+      await api.post(`/tasks/${task.id}/delegate`, { assignedToId: toUserId })
+      toast.show(toName === 'you' ? `You took back "${task.title}"` : `Passed "${task.title}" to ${toName}`)
+      onChanged()
+      return true
+    } catch (err) {
+      toast.show(errorMessage(err), 'error')
+      if (err instanceof ApiError && (err.status === 409 || err.status === 404)) onChanged()
+      return false
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  return { changeStatus, remove, passOn, busyId }
 }

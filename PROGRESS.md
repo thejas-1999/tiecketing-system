@@ -349,3 +349,16 @@ Responsive rules: stat tiles 2 → 4 columns, tables become stacked cards below 
   - sources: `docs/guide/*.html` + `style.css` + `img/`; regenerate with the scripts in `D:\ticketing-guide-tools` (demo.js seed → shoot.js → pdf.js → demo.js clean)
 - [x] `npm run admin:reset-password` (server) — recovery when the admin forgets their password (uses ADMIN_EMAIL / ADMIN_PASSWORD from .env)
 - [x] Sidebar: full names no longer cut off next to the key + logout icons
+
+## Cloud deployment (2026-12-22)
+- Live at https://mit-office-tasks.onrender.com: the full app (no demo mode), Render free web service + TiDB Cloud Starter (Singapore, $0 spending limit).
+- Files: `render.yaml` (blueprint), `start:cloud` script (migrate deploy → seed admin → start), `TRUST_PROXY`, `DEPLOY.md` guide.
+- Every push to main auto-redeploys. The office LAN version is unchanged and separate.
+- Still to do (user): change the admin password after the first login, then add sample managers, employees and tasks for showcasing.
+
+## Changes requested 2026-12-23
+- **Attendance removed**: page, API (/api/attendance), CSV exports and dashboard hours are gone. Login sessions stay (logout, "online now", idle alerts); finished sessions older than 30 days are deleted nightly.
+- **Admin approval**: employees a manager adds are saved as waiting (isApproved=false, can't log in). Admin approves/declines (POST /users/:id/approve | /reject), managers are notified. People page has a "Waiting for approval" tab + banner; dashboard shows the count.
+- **Passing tasks on**: POST /tasks/:id/delegate. A manager passes a task they were given (e.g. by the admin) to a team member, moves it or takes it back. Task.delegatedById; the admin stays the assigner; admin + manager are told on completion.
+- Migration 20261223090000_approval_and_delegation. Tests: backend 305 checks (new approval + delegation suites), frontend 134.
+- Not yet pushed to GitHub / the live site. User Guide PDF still shows attendance (needs regenerating).

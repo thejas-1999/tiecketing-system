@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from '../App'
 import { tokenStore } from '../lib/api'
-import { addDays, startOfMonth, startOfWeek, todayIST } from '../lib/dates'
+import { startOfMonth, todayIST } from '../lib/dates'
 import { downloadFile } from '../lib/download'
 import { makeUser, mockApi, renderApp } from '../test/utils'
 import type { Routes } from '../test/utils'
@@ -13,21 +13,7 @@ const TODAY = todayIST()
 const person = (id: number, name: string, role: Role = 'employee') => ({ id, name, role, position: null, isActive: true })
 const PRIYA = person(3, 'Priya Sharma')
 const ARJUN = person(4, 'Arjun Rao')
-const day = (date: string, workedMinutes: number, lastLogout: string | null = `${date}T12:30:00.000Z`) =>
-  ({ date, firstLogin: `${date}T03:30:00.000Z`, lastLogout, workedMinutes, sessions: 1 }) // 9:00 am IST
-const SUMMARY = {
-  users: [
-    { user: PRIYA, online: true, daysPresent: 2, totalMinutes: 900, days: [day(addDays(TODAY, -1), 480), day(TODAY, 420, null)] },
-    { user: ARJUN, online: false, daysPresent: 0, totalMinutes: 0, days: [] },
-  ],
-}
-const ONLINE = {
-  onlineCount: 1,
-  users: [
-    { ...PRIYA, online: true, onlineSince: `${TODAY}T03:30:00.000Z`, lastActiveAt: null },
-    { ...ARJUN, online: false, onlineSince: null, lastActiveAt: null },
-  ],
-}
+const PEOPLE = { users: [PRIYA, ARJUN] }
 
 function setup(role: Role, route: string, extra: Routes = {}) {
   tokenStore.set('saved')
@@ -35,8 +21,7 @@ function setup(role: Role, route: string, extra: Routes = {}) {
   const api = mockApi({
     'GET /auth/me': [200, { user: me }],
     'GET /notifications/unread-count': [200, { unreadCount: 0 }],
-    'GET /attendance/summary': [200, SUMMARY],
-    'GET /attendance/online': [200, ONLINE],
+    'GET /users': [200, PEOPLE],
     ...extra,
   })
   renderApp(<App />, { route })
@@ -45,54 +30,6 @@ function setup(role: Role, route: string, extra: Routes = {}) {
 const lastPath = (calls: { path: string }[], prefix: string) => calls.filter((c) => c.path.startsWith(prefix)).at(-1)?.path
 
 afterEach(() => vi.unstubAllGlobals())
-
-describe('Attendance page', () => {
-  it('manager: who is online now + everyone for today by default', async () => {
-    const { calls } = setup('manager', '/attendance')
-    expect(await screen.findByText(/Online now · 1 of 2/)).toBeInTheDocument()
-    const table = await screen.findByRole('table')
-    const priya = within(table).getByText('Priya Sharma').closest('tr')!
-    expect(priya).toHaveTextContent('2 / 1') // 2 days in the mocked answer; range = 1 day
-    expect(priya).toHaveTextContent('15h 0m')
-    expect(within(table).getByText('Arjun Rao').closest('tr')).toHaveTextContent('Absent')
-    expect(lastPath(calls, '/attendance/summary')).toBe(`/attendance/summary?from=${TODAY}&to=${TODAY}`)
-  })
-
-  it('clicking a person shows their days with first login / last logout', async () => {
-    setup('manager', '/attendance')
-    await userEvent.click(within(await screen.findByRole('table')).getByText('Priya Sharma'))
-    expect(screen.getByText('9:00 am – 6:00 pm')).toBeInTheDocument()
-    expect(screen.getByText('still working')).toBeInTheDocument()
-  })
-
-  it('quick ranges and the person filter go to the server', async () => {
-    const { calls } = setup('admin', '/attendance')
-    await screen.findByRole('table')
-    await userEvent.click(screen.getByRole('button', { name: 'This week' }))
-    await waitFor(() => expect(lastPath(calls, '/attendance/summary')).toBe(`/attendance/summary?from=${startOfWeek(TODAY)}&to=${TODAY}`))
-    await userEvent.selectOptions(screen.getByLabelText('Person'), 'Priya Sharma')
-    await waitFor(() => expect(lastPath(calls, '/attendance/summary')).toContain('userId=3'))
-    expect(await screen.findByText('Priya Sharma — day by day')).toBeInTheDocument()
-  })
-
-  it('a range over 92 days is explained, not sent', async () => {
-    const { calls } = setup('manager', '/attendance')
-    await screen.findByRole('table')
-    const before = calls.filter((c) => c.path.startsWith('/attendance/summary')).length
-    await userEvent.clear(screen.getByLabelText('From date'))
-    await userEvent.type(screen.getByLabelText('From date'), addDays(TODAY, -120))
-    expect(await screen.findByRole('alert')).toHaveTextContent('At most 92 days')
-    expect(calls.filter((c) => c.path.startsWith('/attendance/summary')).length).toBe(before)
-  })
-
-  it('employee: only their own numbers, no "online now", no person filter', async () => {
-    setup('employee', '/attendance', { 'GET /attendance/summary': [200, { users: [SUMMARY.users[0]] }] })
-    expect(await screen.findByRole('heading', { name: 'My attendance' })).toBeInTheDocument()
-    expect(await screen.findByText('Priya Sharma — day by day')).toBeInTheDocument()
-    expect(screen.queryByText(/Online now/)).not.toBeInTheDocument()
-    expect(screen.queryByLabelText('Person')).not.toBeInTheDocument()
-  })
-})
 
 describe('Reports page', () => {
   const STATS = { assigned: 4, completed: 3, completedOnTime: 2, completedLate: 1, onTimeRate: 67, avgCompletionHours: 30, openNow: 2, overdueNow: 1 }
@@ -169,5 +106,13 @@ describe('downloadFile', () => {
   it('a server error becomes a readable message', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ message: 'Date range can be at most 366 days' }), { status: 400 })))
     await expect(downloadFile('/reports/tasks?format=csv')).rejects.toThrow('Date range can be at most 366 days')
+  })
+})
+
+describe('Attendance is gone', () => {
+  it('no Attendance link in the menu, and /attendance goes to the dashboard', async () => {
+    setup('manager', '/attendance', { 'GET /dashboard': [404, { message: 'x' }] })
+    await waitFor(() => expect(window.location.pathname).not.toBe('/attendance'))
+    expect(screen.queryByRole('link', { name: /Attendance/ })).not.toBeInTheDocument()
   })
 })

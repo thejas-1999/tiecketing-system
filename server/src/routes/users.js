@@ -18,5 +18,7 @@ router.patch('/:id', asyncHandler(c.update));
 router.post('/:id/reset-password', asyncHandler(c.resetPassword));
 router.get('/:id/deactivation-check', asyncHandler(c.deactivationCheck)); // warning before deactivating
 router.post('/:id/reassign-tasks', asyncHandler(c.reassignTasks));        // move open tasks to someone else
+router.post('/:id/approve', requireRole('admin'), asyncHandler(c.approve)); // employee added by a manager
+router.post('/:id/reject', requireRole('admin'), asyncHandler(c.reject));
 
 module.exports = router;

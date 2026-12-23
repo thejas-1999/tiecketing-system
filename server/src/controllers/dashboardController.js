@@ -1,7 +1,7 @@
 const prisma = require('../lib/prisma');
 const ist = require('../lib/istTime');
 const { taskVisibleWhere, userVisibleWhere } = require('../lib/visibility');
-const { TIMEOUT_MS, overlapsRange, summarize } = require('../lib/attendanceCalc');
+const { TIMEOUT_MS } = require('../lib/attendanceCalc');
 
 const NOT_DONE = { status: { not: 'completed' } };
 const taskBrief = {
@@ -33,7 +33,7 @@ exports.get = async (req, res) => {
 
   // ---- Tasks (everyone) ----
   const [byStatus, overdue, dueToday, dueThisWeek, completedToday, completedThisWeek,
-    upcoming, overdueTasks, unreadNotifications, mySessions] = await Promise.all([
+    upcoming, overdueTasks, unreadNotifications] = await Promise.all([
     prisma.task.groupBy({ by: ['status'], where: visible, _count: { _all: true } }),
     prisma.task.count({ where: where({ ...NOT_DONE, deadline: { lt: now } }) }),
     prisma.task.count({ where: where({ ...NOT_DONE, deadline: { gte: now, lt: tomorrowStart } }) }),
@@ -49,10 +49,6 @@ exports.get = async (req, res) => {
       orderBy: { deadline: 'asc' }, take: 5, select: taskBrief, // most overdue first
     }),
     prisma.notification.count({ where: { recipientId: me.id, isRead: false } }),
-    prisma.session.findMany({
-      where: { userId: me.id, ...overlapsRange(weekStart, weekEnd) },
-      select: { loginAt: true, logoutAt: true, lastSeenAt: true },
-    }),
   ]);
 
   const count = (status) => byStatus.find((g) => g.status === status)?._count._all || 0;
@@ -68,14 +64,6 @@ exports.get = async (req, res) => {
     completedThisWeek,
   };
 
-  // My own hours (this week, Monday → today)
-  const week = summarize(mySessions, weekStart, weekEnd, now);
-  const myAttendance = {
-    todayMinutes: week.days.find((d) => d.date === today)?.workedMinutes || 0,
-    weekMinutes: week.totalMinutes,
-    daysPresentThisWeek: week.daysPresent,
-  };
-
   const result = {
     role: me.role,
     today,
@@ -84,14 +72,13 @@ exports.get = async (req, res) => {
     upcoming,
     overdueTasks,
     unreadNotifications,
-    myAttendance,
   };
 
   // ---- People + workload (admin and managers only) ----
   if (me.role !== 'employee') {
     const people = await prisma.user.findMany({
       where: { AND: [userVisibleWhere(me), { role: { not: 'admin' } }] },
-      select: { id: true, name: true, role: true, position: true, isActive: true },
+      select: { id: true, name: true, role: true, position: true, isActive: true, isApproved: true },
       orderBy: { name: 'asc' },
     });
     const active = people.filter((p) => p.isActive);
@@ -115,11 +102,13 @@ exports.get = async (req, res) => {
       ? {
         managers: active.filter((p) => p.role === 'manager').length,
         employees: active.filter((p) => p.role === 'employee').length,
-        deactivated: people.length - active.length,
+        deactivated: people.filter((p) => !p.isActive && p.isApproved).length,
+        pendingApproval: people.filter((p) => !p.isApproved).length,
         onlineNow: online.size,
       }
       : {
         teamSize: active.filter((p) => p.id !== me.id).length,
+        pendingApproval: people.filter((p) => !p.isApproved).length,
         onlineNow: [...online].filter((id) => id !== me.id).length,
       };
 

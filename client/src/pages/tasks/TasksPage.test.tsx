@@ -266,3 +266,33 @@ describe('Tasks page — opening a task from a link (?task=ID)', () => {
     expect(calls.some((c) => c.path === '/tasks/10')).toBe(false)
   })
 })
+
+describe('Tasks page — manager passes on a task the admin gave them', () => {
+  const FROM_ADMIN = makeTask({ id: 30, title: 'Monthly report', assignedToId: 2, assignedById: 1, assignedTo: { id: 2, name: 'Ravi Kumar', position: null, reportsToId: null }, assignedBy: { id: 1, name: 'Admin' } })
+
+  it('passes it to a team member', async () => {
+    const { calls } = setup('manager', [FROM_ADMIN], { 'POST /tasks/30/delegate': [200, { task: { ...FROM_ADMIN, assignedToId: 3 } }] }, '/tasks?task=30')
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('Pass this task to someone in your team')).toBeInTheDocument()
+    await waitFor(() => expect(within(dialog).getByRole('option', { name: /Arjun Rao/ })).toBeInTheDocument())
+    await userEvent.selectOptions(within(dialog).getByLabelText('Pass to'), '4')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Pass on' }))
+    expect(await screen.findByText('Passed "Monthly report" to Arjun Rao')).toBeInTheDocument()
+    expect(calls.find((c) => c.method === 'POST' && c.path === '/tasks/30/delegate')?.body).toEqual({ assignedToId: 4 })
+  })
+
+  it('after passing it on: shows who passed it, and offers to take it back', async () => {
+    const passed = { ...FROM_ADMIN, assignedToId: 3, assignedTo: { id: 3, name: 'Priya Sharma', position: 'Developer', reportsToId: 2 }, delegatedById: 2, delegatedBy: { id: 2, name: 'Ravi Kumar' } }
+    setup('manager', [passed], {}, '/tasks?task=30')
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('Passed on by')).toBeInTheDocument()
+    expect(within(dialog).getByRole('option', { name: /Take it back/ })).toBeInTheDocument()
+    expect(within(dialog).queryByRole('option', { name: /Priya Sharma/ })).not.toBeInTheDocument() // already hers
+  })
+
+  it("no pass-on for the manager's own tasks or for employees", async () => {
+    setup('manager', [makeTask()], {}, '/tasks?task=10')
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).queryByLabelText('Pass to')).not.toBeInTheDocument()
+  })
+})

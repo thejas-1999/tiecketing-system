@@ -155,9 +155,9 @@ To restore a backup (only if needed): MySQL Workbench → *Server → Data Impor
 
 ## What to show each role (5-minute demo)
 
-- **Admin:** Users (add, edit, reset password, deactivate with task hand-over), all tasks, Attendance, Reports + Excel downloads, the "No tasks" tab.
-- **Manager:** create and assign tasks to their team, the bell, My Team → "No tasks" (and the hourly alerts), team attendance and reports.
-- **Employee:** My tasks → Start → Complete, the bell, their own attendance. Log out at the end of the day (or just close the browser — they're logged out after 10 minutes).
+- **Admin:** Users (add, edit, reset password, deactivate with task hand-over), approve or decline people managers add, all tasks, Reports + Excel downloads, the "No tasks" tab.
+- **Manager:** create and assign tasks to their team, pass on tasks the admin gives them, add team members (the admin approves), the bell, My Team → "No tasks" (and the hourly alerts), team reports.
+- **Employee:** My tasks → Start → Complete, the bell, their own report. Log out at the end of the day (or just close the browser — they're logged out after 10 minutes).
 
 ---
 

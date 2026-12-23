@@ -1,9 +1,9 @@
 import { Link } from 'react-router'
 import { useAuth } from '../auth/useAuth'
-import { AlertIcon, CalendarIcon, CheckIcon, ClockIcon, TasksIcon } from '../components/icons'
+import { AlertIcon, CalendarIcon, CheckIcon, TasksIcon } from '../components/icons'
 import { Alert, Badge, Button, Card, EmptyState, PageHeader, PageLoader, StatCard } from '../components/ui'
-import { PRIORITY_TONE, STATUS_TONE } from '../lib/styles'
-import { formatDateTime, formatMinutes, relativeTime, STATUS_LABEL } from '../lib/format'
+import { cx, PRIORITY_TONE, STATUS_TONE } from '../lib/styles'
+import { formatDateTime, relativeTime, STATUS_LABEL } from '../lib/format'
 import { useApi } from '../lib/useApi'
 import type { Dashboard, TaskBrief } from '../types'
 
@@ -43,7 +43,7 @@ export default function DashboardPage() {
   }
   if (!data || !user) return null
 
-  const { tasks, people, workload, myAttendance } = data
+  const { tasks, people, workload } = data
   const isEmployee = data.role === 'employee'
   const firstName = user.name.split(' ')[0]
 
@@ -73,7 +73,7 @@ export default function DashboardPage() {
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-2">
+        <div className={cx('space-y-6', people ? 'lg:col-span-2' : 'lg:col-span-3')}>
           <Card title="Overdue" action={tasks.overdue > 5 ? <Link to="/tasks?overdue=true" className="text-xs font-medium text-indigo-600 hover:underline">See all {tasks.overdue}</Link> : undefined}>
             {data.overdueTasks.length
               ? <ul className="divide-y divide-slate-100">{data.overdueTasks.map((t) => <TaskRow key={t.id} task={t} showAssignee={!isEmployee} overdue />)}</ul>
@@ -86,44 +86,32 @@ export default function DashboardPage() {
           </Card>
         </div>
 
-        <div className="space-y-6">
-          <Card title="My hours">
-            <dl className="grid grid-cols-2 gap-4">
+        {people && (
+          <Card title={data.role === 'admin' ? 'People' : 'My team'}>
+            <dl className="grid grid-cols-2 gap-4 text-sm">
+              {data.role === 'admin' ? (
+                <>
+                  <div><dt className="text-xs text-slate-500">Managers</dt><dd className="mt-1 text-xl font-semibold">{people.managers}</dd></div>
+                  <div><dt className="text-xs text-slate-500">Employees</dt><dd className="mt-1 text-xl font-semibold">{people.employees}</dd></div>
+                </>
+              ) : (
+                <div><dt className="text-xs text-slate-500">Team members</dt><dd className="mt-1 text-xl font-semibold">{people.teamSize}</dd></div>
+              )}
               <div>
-                <dt className="text-xs text-slate-500">Today</dt>
-                <dd className="mt-1 text-xl font-semibold tabular-nums text-slate-900">{formatMinutes(myAttendance.todayMinutes)}</dd>
-              </div>
-              <div>
-                <dt className="text-xs text-slate-500">This week</dt>
-                <dd className="mt-1 text-xl font-semibold tabular-nums text-slate-900">{formatMinutes(myAttendance.weekMinutes)}</dd>
+                <dt className="text-xs text-slate-500">Online now</dt>
+                <dd className="mt-1 flex items-center gap-2 text-xl font-semibold">
+                  <span className="size-2 rounded-full bg-emerald-500" />{people.onlineNow}
+                </dd>
               </div>
             </dl>
-            <p className="mt-3 flex items-center gap-1.5 text-xs text-slate-500">
-              <ClockIcon className="size-3.5" /> {myAttendance.daysPresentThisWeek} day(s) present this week
-            </p>
+            {!!people.pendingApproval && (
+              <Link to="/users?show=pending" className="mt-4 flex items-center justify-between rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 hover:bg-amber-100">
+                <span>{people.pendingApproval} waiting for {data.role === 'admin' ? 'your' : "the admin's"} approval</span>
+                <span aria-hidden="true">→</span>
+              </Link>
+            )}
           </Card>
-
-          {people && (
-            <Card title={data.role === 'admin' ? 'People' : 'My team'}>
-              <dl className="grid grid-cols-2 gap-4 text-sm">
-                {data.role === 'admin' ? (
-                  <>
-                    <div><dt className="text-xs text-slate-500">Managers</dt><dd className="mt-1 text-xl font-semibold">{people.managers}</dd></div>
-                    <div><dt className="text-xs text-slate-500">Employees</dt><dd className="mt-1 text-xl font-semibold">{people.employees}</dd></div>
-                  </>
-                ) : (
-                  <div><dt className="text-xs text-slate-500">Team members</dt><dd className="mt-1 text-xl font-semibold">{people.teamSize}</dd></div>
-                )}
-                <div>
-                  <dt className="text-xs text-slate-500">Online now</dt>
-                  <dd className="mt-1 flex items-center gap-2 text-xl font-semibold">
-                    <span className="size-2 rounded-full bg-emerald-500" />{people.onlineNow}
-                  </dd>
-                </div>
-              </dl>
-            </Card>
-          )}
-        </div>
+        )}
       </div>
 
       {workload && (

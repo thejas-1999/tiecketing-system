@@ -9,6 +9,11 @@ export const canCreateTasks = (user: User) => user.role !== 'employee'
 export const canManageTask = (user: User, task: Task) =>
   user.role === 'admin' || (user.role === 'manager' && task.assignedById === user.id)
 
+// A manager passes a task they were GIVEN (e.g. by the admin) to a team member, moves it, or takes it back
+export const canPassOn = (user: User, task: Task) =>
+  user.role === 'manager' && task.status !== 'completed' &&
+  ((task.assignedToId === user.id && task.assignedById !== user.id) || task.delegatedById === user.id)
+
 // The one step forward the assignee may take
 const NEXT: Partial<Record<TaskStatus, TaskStatus>> = { pending: 'in_progress', in_progress: 'completed' }
 

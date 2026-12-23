@@ -4,7 +4,6 @@ import { useAuth } from './auth/useAuth'
 import Layout from './components/Layout'
 import { PageLoader } from './components/ui'
 import DashboardPage from './pages/DashboardPage'
-import AttendancePage from './pages/AttendancePage'
 import LoginPage from './pages/LoginPage'
 import ReportsPage from './pages/ReportsPage'
 import TasksPage from './pages/tasks/TasksPage'
@@ -29,7 +28,6 @@ export default function App() {
         <Route index element={<DashboardPage />} />
         <Route path="tasks" element={<TasksPage />} />
         <Route path="users" element={<RequireAuth roles={['admin', 'manager']}><UsersPage /></RequireAuth>} />
-        <Route path="attendance" element={<AttendancePage />} />
         <Route path="reports" element={<ReportsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

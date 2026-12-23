@@ -40,6 +40,7 @@ enum NotificationType {
   task_updated // your task's deadline/title/priority changed, or it was reopened
   task_unassigned // a task was moved away from you or deleted
   employee_idle // an employee has been logged in with no tasks for a while (to their manager)
+  user_approval // a manager asked to add an employee (to admin), or the admin approved/declined it (to the manager)
 }
 
 // ---------- Users (admin / manager / employee) ----------
@@ -51,6 +52,8 @@ model User {
   role         Role    @default(employee)
   position     String?
   isActive     Boolean @default(true) @map("is_active")
+  // false = added by a manager and waiting for the admin's approval (can't log in yet)
+  isApproved   Boolean @default(true) @map("is_approved")
 
   // Last "has no tasks" alert sent to their manager (so it repeats at most once an hour)
   idleAlertedAt DateTime? @map("idle_alerted_at")
@@ -67,6 +70,7 @@ model User {
 
   tasksAssignedToMe Task[]         @relation("AssignedTo")
   tasksIAssigned    Task[]         @relation("AssignedBy")
+  tasksIDelegated   Task[]         @relation("DelegatedBy")
   sessions          Session[]
   notifications     Notification[]
 
@@ -78,7 +82,7 @@ model User {
   @@map("users")
 }
 
-// ---------- Login / logout sessions (attendance) ----------
+// ---------- Login sessions (logout, "online now", idle alerts) ----------
 model Session {
   id         Int         @id @default(autoincrement())
   userId     Int         @map("user_id")
@@ -106,6 +110,9 @@ model Task {
   assignedTo   User @relation("AssignedTo", fields: [assignedToId], references: [id])
   assignedById Int  @map("assigned_by")
   assignedBy   User @relation("AssignedBy", fields: [assignedById], references: [id])
+  // A manager who passed a task they were given on to one of their team members
+  delegatedById Int?  @map("delegated_by")
+  delegatedBy   User? @relation("DelegatedBy", fields: [delegatedById], references: [id], onDelete: SetNull)
 
   startedAt       DateTime? @map("started_at")
   completedAt     DateTime? @map("completed_at")
@@ -118,6 +125,7 @@ model Task {
 
   @@index([assignedToId, status])
   @@index([assignedById])
+  @@index([delegatedById])
   @@index([deadline, status])
   @@map("tasks")
 }

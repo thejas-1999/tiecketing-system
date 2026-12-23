@@ -36,6 +36,7 @@ function setup(meRole: Role, extra: Routes = {}, users: User[] = EVERYONE) {
       const q = new URLSearchParams(path.split('?')[1])
       let list = meRole === 'manager' ? users.filter((u) => u.reportsToId === me.id) : users
       if (q.get('role')) list = list.filter((u) => u.role === q.get('role'))
+      if (q.get('pending')) list = list.filter((u) => u.isApproved === false)
       return [200, { users: list }]
     },
     ...extra,
@@ -44,7 +45,7 @@ function setup(meRole: Role, extra: Routes = {}, users: User[] = EVERYONE) {
   return api
 }
 const usersQuery = (calls: { method: string; path: string }[]) =>
-  calls.filter((c) => c.method === 'GET' && c.path.startsWith('/users?') && !c.path.includes('role=manager')).at(-1)?.path
+  calls.filter((c) => c.method === 'GET' && c.path.startsWith('/users?') && !c.path.includes('role=manager') && c.path !== '/users?pending=true').at(-1)?.path
 const sent = (calls: { method: string; path: string; body: unknown }[], method: string, path: string) =>
   calls.find((c) => c.method === method && c.path === path)?.body
 
@@ -398,5 +399,52 @@ describe('Users page — the admin edits their OWN account', () => {
     await waitFor(() => expect(calls.find((c) => c.method === 'PATCH' && c.path === '/users/1')?.body).toEqual({ name: 'Thejas K', email: 'principal@mit.local' }))
     // the menu (sidebar) now shows the new name without a page refresh
     expect(await screen.findByText('Thejas K', { selector: 'p' })).toBeInTheDocument()
+  })
+})
+
+describe('Users page — approval of people a manager adds', () => {
+  const NEW = makeUser({ id: 9, role: 'employee', name: 'Kiran Das', email: 'kiran@company.local', isActive: false, isApproved: false, reportsToId: 2, reportsTo: { id: 2, name: 'Ravi Kumar' } })
+
+  it('manager: adding someone says it went to the admin', async () => {
+    setup('manager', { 'POST /users': [201, { user: NEW, message: 'Kiran Das was sent to the admin for approval. They can log in once it\'s approved.' }] })
+    await userEvent.click(await screen.findByRole('button', { name: '+ Add team member' }))
+    await userEvent.type(screen.getByLabelText('Full name'), 'Kiran Das')
+    await userEvent.type(screen.getByLabelText('Email (used to log in)'), 'kiran@company.local')
+    await userEvent.click(screen.getByRole('button', { name: 'Generate' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Add person' }))
+    expect(await screen.findByText(/sent to the admin for approval/)).toBeInTheDocument()
+  })
+
+  it('admin: banner, "Waiting for approval" tab and Approve', async () => {
+    const { calls } = setup('admin', { 'POST /users/9/approve': [200, { user: { ...NEW, isActive: true, isApproved: true }, message: 'Kiran Das is approved and can log in now' }] }, [...EVERYONE, NEW])
+    expect(await screen.findByText(/1 person is waiting for your approval/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Review' }))
+    expect(screen.getByRole('button', { name: /^Waiting for approval/ })).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click((await screen.findAllByText('Kiran Das'))[0])
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('Waiting for approval')).toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Approve' }))
+    expect(await screen.findByText('Kiran Das is approved and can log in now')).toBeInTheDocument()
+    expect(calls.some((c) => c.method === 'POST' && c.path === '/users/9/approve')).toBe(true)
+  })
+
+  it('admin: Decline asks first', async () => {
+    const { calls } = setup('admin', { 'POST /users/9/reject': [200, { message: 'Request to add Kiran Das declined' }] }, [...EVERYONE, NEW])
+    await userEvent.click(await screen.findByRole('button', { name: 'Review' }))
+    await userEvent.click((await screen.findAllByText('Kiran Das'))[0])
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Decline' }))
+    expect(await screen.findByText('Decline Kiran Das?')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Decline' }))
+    expect(await screen.findByText('Request to add Kiran Das declined')).toBeInTheDocument()
+    expect(calls.some((c) => c.method === 'POST' && c.path === '/users/9/reject')).toBe(true)
+  })
+
+  it('manager: sees the request as waiting, with no Approve button', async () => {
+    setup('manager', {}, [...EVERYONE, NEW])
+    await userEvent.click(await screen.findByRole('button', { name: /^Waiting for approval/ }))
+    await userEvent.click((await screen.findAllByText('Kiran Das'))[0])
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText(/Waiting for the admin's approval/)).toBeInTheDocument()
+    expect(within(dialog).queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
   })
 })

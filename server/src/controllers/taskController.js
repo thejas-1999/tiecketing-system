@@ -9,6 +9,7 @@ const { taskVisibleWhere: visibleWhere } = require('../lib/visibility');
 const taskInclude = {
   assignedTo: { select: { id: true, name: true, position: true, reportsToId: true } },
   assignedBy: { select: { id: true, name: true } },
+  delegatedBy: { select: { id: true, name: true } }, // the manager who passed it on, if any
 };
 
 const STATUSES = ['pending', 'in_progress', 'completed'];
@@ -162,6 +163,7 @@ exports.update = async (req, res) => {
   }
 
   const reassigned = data.assignedToId !== undefined && data.assignedToId !== task.assignedToId;
+  if (reassigned) data.delegatedById = null; // the assigner chose a new person — any hand-over ends
 
   // What really changed (for the assignee's notification)
   const changes = [];
@@ -248,6 +250,7 @@ exports.updateStatus = async (req, res) => {
       const recipients = assigner?.isActive
         ? [task.assignedById]
         : [task.assignedTo.reportsToId, ...(await adminIds(tx))];
+      if (task.delegatedById) recipients.push(task.delegatedById); // the manager who passed it on
       await notify(recipients.filter((id) => id !== req.user.id), {
         type: 'task_completed',
         taskId: task.id,
@@ -263,6 +266,63 @@ exports.updateStatus = async (req, res) => {
       }, tx);
     }
     return tx.task.findUnique({ where: { id: task.id }, include: taskInclude });
+  });
+  res.json({ task: withOverdue(updated) });
+};
+
+// ---------- POST /api/tasks/:id/delegate  (managers) ----------
+// A manager passes a task they were GIVEN (e.g. by the admin) to one of their team members,
+// or moves it to another team member, or takes it back. The original assigner stays the assigner.
+// Body: { assignedToId }  — a team member, or the manager's own id to take it back
+exports.delegate = async (req, res) => {
+  const task = await findVisibleTask(req, parseId(req.params.id));
+  const me = req.user;
+  if (me.role !== 'manager') throw httpError(403, 'Only managers pass tasks on to their team');
+  const givenToMe = task.assignedToId === me.id && task.assignedById !== me.id;
+  const passedByMe = task.delegatedById === me.id;
+  if (!givenToMe && !passedByMe) {
+    throw httpError(403, 'You can only pass on tasks that were given to you');
+  }
+  if (task.status === 'completed') throw httpError(400, 'This task is already completed');
+  if (req.body.assignedToId == null) throw httpError(400, 'assignedToId is required');
+  const toId = parseId(req.body.assignedToId, 'assignedToId');
+  if (toId === task.assignedToId) throw httpError(400, `This task is already with ${task.assignedTo.name}`);
+
+  const takingBack = toId === me.id;
+  const to = takingBack ? { id: me.id, name: me.name } : await assertAssignable(me, toId);
+
+  const updated = await prisma.$transaction(async (tx) => {
+    // Only if nobody moved it in the meantime
+    const result = await tx.task.updateMany({
+      where: { id: task.id, assignedToId: task.assignedToId, status: { not: 'completed' } },
+      data: { assignedToId: to.id, delegatedById: takingBack ? null : me.id },
+    });
+    if (result.count === 0) throw httpError(409, 'This task was just changed by someone else. Refresh and try again.');
+
+    const saved = await tx.task.findUnique({ where: { id: task.id }, include: taskInclude });
+    if (!takingBack) {
+      await notify([to.id], {
+        type: 'task_assigned',
+        taskId: task.id,
+        message: `${me.name} passed you "${task.title}" from ${task.assignedBy.name} (due ${formatIST(task.deadline)})`,
+      }, tx);
+    }
+    if (task.assignedToId !== me.id) {
+      await notify([task.assignedToId], {
+        type: 'task_unassigned',
+        taskId: task.id,
+        message: `${me.name} moved "${task.title}" from you to ${takingBack ? 'themselves' : to.name}`,
+      }, tx);
+    }
+    // Keep the person who gave the task informed
+    await notify([task.assignedById], {
+      type: 'task_updated',
+      taskId: task.id,
+      message: takingBack
+        ? `${me.name} took back "${task.title}" and is doing it themselves`
+        : `${me.name} passed "${task.title}" to ${to.name}`,
+    }, tx);
+    return saved;
   });
   res.json({ task: withOverdue(updated) });
 };

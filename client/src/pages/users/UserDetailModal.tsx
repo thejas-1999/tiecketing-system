@@ -8,7 +8,7 @@ import { userActions } from '../../lib/userRules'
 import type { Task, User } from '../../types'
 import { ActiveBadge, Avatar, RoleBadge } from './UserBits'
 
-export type UserDialog = 'edit' | 'reset' | 'move' | 'deactivate' | 'reactivate'
+export type UserDialog = 'edit' | 'reset' | 'move' | 'deactivate' | 'reactivate' | 'approve' | 'reject'
 
 function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -27,6 +27,7 @@ export default function UserDetailModal({ me, user, onClose, onAction }: {
 }) {
   const can = userActions(me, user)
   const self = me.id === user.id
+  const pending = user.isApproved === false
   // Their workload at a glance (admin/managers can filter tasks by person)
   const tasks = useApi<{ tasks: Task[] }>(user.role === 'admin' ? null : `/tasks?assignedToId=${user.id}`)
   const open = tasks.data?.tasks.filter((t) => t.status !== 'completed') ?? []
@@ -39,11 +40,13 @@ export default function UserDetailModal({ me, user, onClose, onAction }: {
       onClose={onClose}
       footer={
         <>
+          {can.approve && <Button variant="ghost" className="text-rose-600 hover:bg-rose-50 hover:text-rose-700 sm:mr-auto" onClick={() => onAction('reject')}>Decline</Button>}
           {can.deactivate && <Button variant="ghost" className="text-rose-600 hover:bg-rose-50 hover:text-rose-700 sm:mr-auto" onClick={() => onAction('deactivate')}>Deactivate</Button>}
           {can.reactivate && <Button variant="secondary" className="sm:mr-auto" onClick={() => onAction('reactivate')}>Reactivate</Button>}
           {can.moveTasks && open.length > 0 && <Button variant="secondary" onClick={() => onAction('move')}>Move open tasks</Button>}
           {can.resetPassword && <Button variant="secondary" onClick={() => onAction('reset')}>Reset password</Button>}
-          {can.edit && <Button onClick={() => onAction('edit')}>Edit</Button>}
+          {can.edit && <Button variant={can.approve ? 'secondary' : 'primary'} onClick={() => onAction('edit')}>Edit</Button>}
+          {can.approve && <Button onClick={() => onAction('approve')}>Approve</Button>}
         </>
       }
     >
@@ -53,7 +56,7 @@ export default function UserDetailModal({ me, user, onClose, onAction }: {
           <p className="truncate text-sm text-slate-600">{user.email}</p>
           <div className="mt-1 flex flex-wrap gap-1.5">
             <RoleBadge role={user.role} />
-            <ActiveBadge active={user.isActive} />
+            <ActiveBadge active={user.isActive} pending={pending} />
             {self && <span className="text-xs text-slate-500">(you)</span>}
           </div>
         </div>
@@ -78,7 +81,14 @@ export default function UserDetailModal({ me, user, onClose, onAction }: {
         )}
       </dl>
 
-      {!user.isActive && (
+      {pending && (
+        <p className="mt-5 rounded-lg bg-amber-50 p-3 text-xs text-amber-800">
+          {can.approve
+            ? 'A manager asked to add this person to their team. Approve to let them log in, or decline to remove the request.'
+            : "Waiting for the admin's approval. They can log in once it's approved."}
+        </p>
+      )}
+      {!user.isActive && !pending && (
         <p className="mt-5 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
           Deactivated people can't log in and don't appear in "assign to" lists. Their history is kept.
         </p>

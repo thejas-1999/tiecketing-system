@@ -12,7 +12,6 @@ const emptyDashboard = (role: Dashboard['role']): Dashboard => ({
   role, today: '2026-12-22', weekStart: '2026-12-21',
   tasks: { total: 0, pending: 0, inProgress: 0, completed: 0, overdue: 0, dueToday: 0, dueThisWeek: 0, completedToday: 0, completedThisWeek: 0 },
   upcoming: [], overdueTasks: [], unreadNotifications: 0,
-  myAttendance: { todayMinutes: 0, weekMinutes: 0, daysPresentThisWeek: 0 },
 })
 
 afterEach(() => vi.useRealTimers())

@@ -11,6 +11,7 @@ export interface User {
   role: Role
   position: string | null
   isActive: boolean
+  isApproved?: boolean // false = added by a manager, waiting for the admin's approval
   reportsToId: number | null
   reportsTo?: { id: number; name: string } | null
   createdAt: string
@@ -50,6 +51,8 @@ export interface Task {
   updatedAt: string
   assignedTo: { id: number; name: string; position: string | null; reportsToId: number | null }
   assignedBy: { id: number; name: string }
+  delegatedById?: number | null
+  delegatedBy?: { id: number; name: string } | null // the manager who passed it on
   isOverdue: boolean // deadline passed and not completed
 }
 
@@ -71,12 +74,12 @@ export interface Dashboard {
   upcoming: TaskBrief[]
   overdueTasks: TaskBrief[]
   unreadNotifications: number
-  myAttendance: { todayMinutes: number; weekMinutes: number; daysPresentThisWeek: number }
   people?: {
     managers?: number
     employees?: number
     deactivated?: number
     teamSize?: number
+    pendingApproval?: number
     onlineNow: number
   }
   workload?: {
@@ -89,7 +92,7 @@ export interface Dashboard {
   }[]
 }
 
-export type NotificationType = 'task_assigned' | 'task_overdue' | 'task_completed' | 'task_updated' | 'task_unassigned' | 'employee_idle'
+export type NotificationType = 'task_assigned' | 'task_overdue' | 'task_completed' | 'task_updated' | 'task_unassigned' | 'employee_idle' | 'user_approval'
 
 export interface AppNotification {
   id: number
@@ -138,30 +141,8 @@ export interface Availability {
   lastCompletedTask: { id: number; title: string; completedAt: string } | null
 }
 
-// ---------- Attendance ----------
+// ---------- People in reports ----------
 export interface PersonRef { id: number; name: string; role: Role; position: string | null; isActive: boolean }
-
-export interface OnlinePerson extends PersonRef {
-  online: boolean
-  onlineSince: string | null
-  lastActiveAt: string | null // null = never logged in
-}
-
-export interface AttendanceDay {
-  date: string // IST day "YYYY-MM-DD"
-  firstLogin: string
-  lastLogout: string | null // null = still working
-  workedMinutes: number
-  sessions: number
-}
-
-export interface AttendanceRow {
-  user: PersonRef
-  online: boolean
-  daysPresent: number
-  totalMinutes: number
-  days: AttendanceDay[]
-}
 
 // ---------- Reports ----------
 export interface TaskStats {

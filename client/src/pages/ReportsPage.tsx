@@ -9,7 +9,7 @@ import { startOfMonth, todayIST } from '../lib/dates'
 import { formatDateTime } from '../lib/format'
 import { cx } from '../lib/styles'
 import { useApi } from '../lib/useApi'
-import type { OnlinePerson, PersonRef, Task, TaskResult, TaskStats, User } from '../types'
+import type { PersonRef, Task, TaskResult, TaskStats, User } from '../types'
 import { PriorityBadge } from './tasks/TaskBadges'
 import { Avatar } from './users/UserBits'
 
@@ -49,7 +49,9 @@ export default function ReportsPage() {
   if (userId) query.set('userId', userId)
   const perf = useApi<{ users: (TaskStats & { user: PersonRef })[]; totals: TaskStats }>(`/reports/tasks?${query}`)
   const list = useApi<{ tasks: (Task & { result: TaskResult })[] }>(`/reports/task-list?${query}`)
-  const people = useApi<{ users: OnlinePerson[] }>(isEmployee ? null : '/attendance/online')
+  // People for the filter: admin → everyone; manager → their team (+ themselves, added below)
+  const people = useApi<{ users: User[] }>(isEmployee ? null : '/users')
+  const peopleList = [...(me.role === 'manager' ? [me] : []), ...(people.data?.users ?? []).filter((u) => u.isApproved !== false)]
 
   const totals = perf.data?.totals
   const tasks = list.data?.tasks ?? []
@@ -76,7 +78,7 @@ export default function ReportsPage() {
         {!isEmployee && (
           <SelectField id="rep-person" aria-label="Person" value={userId} onChange={(e) => update({ userId: e.target.value || null })}>
             <option value="">Everyone</option>
-            {(people.data?.users ?? []).filter((u) => u.role !== 'admin').map((u) => <option key={u.id} value={u.id}>{u.name}{u.id === me.id ? ' (me)' : ''}</option>)}
+            {peopleList.filter((u) => u.role !== 'admin').map((u) => <option key={u.id} value={u.id}>{u.name}{u.id === me.id ? ' (me)' : ''}</option>)}
           </SelectField>
         )}
       </div>

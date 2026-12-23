@@ -2,7 +2,7 @@
 // Shared by GET /api/users/availability and the idle-alert job, so both use the same rules.
 //
 // "Free since" = the later of: when they finished their last task, or when their account was made.
-// "Online while free" = logged-in time since then (same maths as the attendance report),
+// "Online while free" = logged-in time since then (from the login sessions),
 //  counted over at most the last MAX_LOOKBACK_DAYS days.
 const prisma = require('./prisma');
 const { overlapsRange, summarize, minutes } = require('./attendanceCalc');

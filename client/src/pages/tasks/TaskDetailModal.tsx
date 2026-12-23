@@ -1,8 +1,10 @@
+import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Modal } from '../../components/Modal'
 import { Button, SelectField } from '../../components/ui'
 import { formatDateTime, relativeTime, STATUS_LABEL } from '../../lib/format'
-import { canManageTask, nextStepFor, STEP_LABEL } from '../../lib/taskRules'
+import { canManageTask, canPassOn, nextStepFor, STEP_LABEL } from '../../lib/taskRules'
+import { useApi } from '../../lib/useApi'
 import type { Task, TaskStatus, User } from '../../types'
 import { OverdueBadge, PriorityBadge, StatusBadge } from './TaskBadges'
 
@@ -15,7 +17,7 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-export default function TaskDetailModal({ task, user, busy, onClose, onStatus, onEdit, onDelete }: {
+export default function TaskDetailModal({ task, user, busy, onClose, onStatus, onEdit, onDelete, onPassOn }: {
   task: Task
   user: User
   busy: boolean
@@ -23,9 +25,16 @@ export default function TaskDetailModal({ task, user, busy, onClose, onStatus, o
   onStatus: (status: TaskStatus) => void
   onEdit: () => void
   onDelete: () => void
+  onPassOn?: (toUserId: number, toName: string) => void
 }) {
   const manage = canManageTask(user, task)
   const step = nextStepFor(user, task)
+  const passOn = canPassOn(user, task) && !!onPassOn
+  // My team (active, approved) — who I can pass the task to
+  const team = useApi<{ users: User[] }>(passOn ? '/users?role=employee&active=true' : null)
+  const choices = (team.data?.users ?? []).filter((u) => u.id !== task.assignedToId)
+  const canTakeBack = task.delegatedById === user.id && task.assignedToId !== user.id
+  const [passTo, setPassTo] = useState('')
 
   return (
     <Modal
@@ -59,6 +68,7 @@ export default function TaskDetailModal({ task, user, busy, onClose, onStatus, o
         </Detail>
         <Detail label="Assigned to">{task.assignedTo.name}{task.assignedTo.position && <span className="text-slate-500"> · {task.assignedTo.position}</span>}</Detail>
         <Detail label="Assigned by">{task.assignedBy.name}</Detail>
+        {task.delegatedBy && <Detail label="Passed on by">{task.delegatedBy.name}</Detail>}
         <Detail label="Created">{formatDateTime(task.createdAt)}</Detail>
         <Detail label="Started">{formatDateTime(task.startedAt)}</Detail>
         <Detail label="Completed">
@@ -70,6 +80,36 @@ export default function TaskDetailModal({ task, user, busy, onClose, onStatus, o
           )}
         </Detail>
       </dl>
+
+      {passOn && (
+        <div className="mt-5 border-t border-slate-100 pt-4">
+          <p className="text-sm font-medium text-slate-900">
+            {task.assignedToId === user.id ? 'Pass this task to someone in your team' : 'Move this task or take it back'}
+          </p>
+          <p className="mt-0.5 text-xs text-slate-500">
+            {task.assignedBy.name} stays as the person who gave it, and is told who is doing it.
+          </p>
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end">
+            <div className="flex-1">
+              <SelectField id="pass-to" aria-label="Pass to" value={passTo} disabled={busy} onChange={(e) => setPassTo(e.target.value)}>
+                <option value="">{team.loading && !team.data ? 'Loading your team…' : choices.length || canTakeBack ? 'Choose a person…' : 'Nobody else in your team'}</option>
+                {canTakeBack && <option value={user.id}>Take it back (I'll do it myself)</option>}
+                {choices.map((u) => <option key={u.id} value={u.id}>{u.name}{u.position ? ` · ${u.position}` : ''}</option>)}
+              </SelectField>
+            </div>
+            <Button
+              variant="secondary" disabled={!passTo} loading={busy}
+              onClick={() => {
+                const id = Number(passTo)
+                onPassOn?.(id, id === user.id ? 'you' : choices.find((u) => u.id === id)?.name ?? 'them')
+                setPassTo('')
+              }}
+            >
+              {Number(passTo) === user.id ? 'Take back' : 'Pass on'}
+            </Button>
+          </div>
+        </div>
+      )}
 
       {manage && (
         <div className="mt-5 border-t border-slate-100 pt-4">

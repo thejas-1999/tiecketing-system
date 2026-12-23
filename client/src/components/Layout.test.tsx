@@ -23,17 +23,17 @@ const menuLabels = async () => {
 describe('Layout / navigation', () => {
   it('admin sees all menu items', async () => {
     setup('admin')
-    expect(await menuLabels()).toEqual(['Dashboard', 'Tasks', 'Users', 'Attendance', 'Reports'])
+    expect(await menuLabels()).toEqual(['Dashboard', 'Tasks', 'Users', 'Reports'])
   })
 
   it('manager sees "My Team"', async () => {
     setup('manager')
-    expect(await menuLabels()).toEqual(['Dashboard', 'Tasks', 'My Team', 'Attendance', 'Reports'])
+    expect(await menuLabels()).toEqual(['Dashboard', 'Tasks', 'My Team', 'Reports'])
   })
 
   it('employee sees personal labels and no user management', async () => {
     setup('employee')
-    expect(await menuLabels()).toEqual(['Dashboard', 'My Tasks', 'My Attendance', 'Reports'])
+    expect(await menuLabels()).toEqual(['Dashboard', 'My Tasks', 'Reports'])
   })
 
   it('shows who is logged in', async () => {

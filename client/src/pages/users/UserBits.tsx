@@ -31,7 +31,8 @@ export function RoleBadge({ role }: { role: Role }) {
   return <Badge tone={role === 'admin' ? 'slate' : role === 'manager' ? 'indigo' : 'sky'}>{ROLE_LABEL[role]}</Badge>
 }
 
-export function ActiveBadge({ active }: { active: boolean }) {
+export function ActiveBadge({ active, pending = false }: { active: boolean; pending?: boolean }) {
+  if (pending) return <Badge tone="amber">Waiting for approval</Badge>
   return active ? <Badge tone="emerald">Active</Badge> : <Badge tone="rose">Deactivated</Badge>
 }
 

@@ -11,6 +11,7 @@ router.get('/', asyncHandler(c.list));                                       // 
 router.get('/:id', asyncHandler(c.getOne));                                  // all roles
 router.patch('/:id/status', asyncHandler(c.updateStatus));                   // all roles
 router.post('/', requireRole('admin', 'manager'), asyncHandler(c.create));
+router.post('/:id/delegate', requireRole('manager'), asyncHandler(c.delegate)); // pass a given task to the team
 router.patch('/:id', requireRole('admin', 'manager'), asyncHandler(c.update));
 router.delete('/:id', requireRole('admin', 'manager'), asyncHandler(c.remove));
 

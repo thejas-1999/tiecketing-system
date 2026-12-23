@@ -2,7 +2,7 @@ const bcrypt = require('bcryptjs');
 const prisma = require('../lib/prisma');
 const httpError = require('../lib/httpError');
 const { assertAssignable, assignableWhere } = require('../lib/assignable');
-const { notify, formatIST } = require('../lib/notify');
+const { notify, adminIds, formatIST } = require('../lib/notify');
 const validate = require('../lib/validate');
 
 // Tasks still to do (not completed)
@@ -50,6 +50,7 @@ const userSelect = {
   role: true,
   position: true,
   isActive: true,
+  isApproved: true, // false = added by a manager, waiting for the admin
   reportsToId: true,
   reportsTo: { select: { id: true, name: true } }, // manager's name, handy for the frontend
   createdById: true,
@@ -103,9 +104,10 @@ async function assertEmailFree(email, exceptUserId) {
 
 // ---------- GET /api/users ----------
 // Admin: everyone. Manager: own team only.
-// Optional filters: ?role=employee  ?active=true|false  ?search=text  ?managerId=5 (admin)
+// Optional filters: ?role=employee  ?active=true|false  ?pending=true  ?search=text  ?managerId=5 (admin)
+// (active=false = deactivated people; people waiting for approval only appear with pending=true or no filter)
 exports.list = async (req, res) => {
-  const { role, active, search, managerId } = req.query;
+  const { role, active, pending, search, managerId } = req.query;
   const where = {};
 
   if (req.user.role === 'manager') where.reportsToId = req.user.id;
@@ -116,7 +118,8 @@ exports.list = async (req, res) => {
     where.role = role;
   }
   if (active === 'true') where.isActive = true;
-  if (active === 'false') where.isActive = false;
+  if (active === 'false') Object.assign(where, { isActive: false, isApproved: true });
+  if (pending === 'true') where.isApproved = false;
   if (search) {
     const text = String(search).trim();
     where.OR = [{ name: { contains: text } }, { email: { contains: text } }];
@@ -147,8 +150,10 @@ exports.create = async (req, res) => {
   let role = req.body.role || 'employee';
   let reportsToId = req.body.reportsToId ?? null;
 
-  if (req.user.role === 'manager') {
-    // Managers can only add employees, and they always join the manager's own team
+  const byManager = req.user.role === 'manager';
+  if (byManager) {
+    // Managers can only add employees, and they always join the manager's own team —
+    // after the admin approves (until then the account can't log in)
     if (role !== 'employee') throw httpError(403, 'Managers can only add employees');
     reportsToId = req.user.id;
   } else {
@@ -165,20 +170,75 @@ exports.create = async (req, res) => {
 
   await assertEmailFree(email);
 
-  const user = await prisma.user.create({
-    data: {
-      name,
-      email,
-      passwordHash: await bcrypt.hash(password, 10),
-      role,
-      position,
-      reportsToId,
-      createdById: req.user.id,
-    },
-    select: userSelect,
+  const passwordHash = await bcrypt.hash(password, 10);
+  const user = await prisma.$transaction(async (tx) => {
+    const created = await tx.user.create({
+      data: {
+        name,
+        email,
+        passwordHash,
+        role,
+        position,
+        reportsToId,
+        createdById: req.user.id,
+        ...(byManager && { isApproved: false, isActive: false }),
+      },
+      select: userSelect,
+    });
+    if (byManager) {
+      await notify(await adminIds(tx), {
+        type: 'user_approval',
+        message: `${req.user.name} asked to add ${name}${position ? ` (${position})` : ''} to their team. Approve or decline it in People.`,
+      }, tx);
+    }
+    return created;
   });
-  res.status(201).json({ user });
+  res.status(201).json({
+    user,
+    ...(byManager && { message: `${name} was sent to the admin for approval. They can log in once it's approved.` }),
+  });
 };
+
+// ---------- POST /api/users/:id/approve  (admin) ----------
+// A manager added this employee: let them in.
+exports.approve = async (req, res) => {
+  const target = await findPendingUser(req.params.id);
+  const user = await prisma.$transaction(async (tx) => {
+    const saved = await tx.user.update({ where: { id: target.id }, data: { isApproved: true, isActive: true }, select: userSelect });
+    if (target.createdById) {
+      await notify([target.createdById], {
+        type: 'user_approval',
+        message: `${req.user.name} approved ${target.name}. They can log in now.`,
+      }, tx);
+    }
+    return saved;
+  });
+  res.json({ user, message: `${target.name} is approved and can log in now` });
+};
+
+// ---------- POST /api/users/:id/reject  (admin) ----------
+// Decline the request: the account is removed (it was never used).
+exports.reject = async (req, res) => {
+  const target = await findPendingUser(req.params.id);
+  await prisma.$transaction(async (tx) => {
+    await tx.session.deleteMany({ where: { userId: target.id } });
+    await tx.user.delete({ where: { id: target.id } });
+    if (target.createdById) {
+      await notify([target.createdById], {
+        type: 'user_approval',
+        message: `${req.user.name} declined adding ${target.name} to your team.`,
+      }, tx);
+    }
+  });
+  res.json({ message: `Request to add ${target.name} declined` });
+};
+
+async function findPendingUser(rawId) {
+  const user = await prisma.user.findUnique({ where: { id: parseId(rawId) } });
+  if (!user) throw httpError(404, 'User not found');
+  if (user.isApproved) throw httpError(400, `${user.name} is already approved`);
+  return user;
+}
 
 // ---------- PATCH /api/users/:id ----------
 // Admin may change: name, email, position, role, reportsToId, isActive
@@ -207,6 +267,9 @@ exports.update = async (req, res) => {
   }
   if (target.id === req.user.id && 'isActive' in body) {
     throw httpError(400, "You can't deactivate your own account");
+  }
+  if (!target.isApproved && ('isActive' in body || 'role' in body)) {
+    throw httpError(400, `${target.name} is waiting for the admin's approval. Approve or decline the request first.`);
   }
 
   // 3. Validate each field that was sent
@@ -311,7 +374,8 @@ exports.deactivationCheck = async (req, res) => {
   const blockers = [];
   if (target.role === 'admin') blockers.push("The admin account can't be deactivated");
   if (target.id === req.user.id) blockers.push("You can't deactivate your own account");
-  if (!target.isActive) blockers.push('This user is already deactivated');
+  if (!target.isApproved) blockers.push("This user is still waiting for the admin's approval");
+  else if (!target.isActive) blockers.push('This user is already deactivated');
   if (target.role === 'manager') {
     const team = await prisma.user.count({ where: { reportsToId: target.id, isActive: true } });
     if (team > 0) blockers.push(`Move this manager's ${team} team member(s) to another manager first`);

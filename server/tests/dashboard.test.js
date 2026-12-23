@@ -84,14 +84,10 @@ async function cleanup() {
       r.body.tasks?.total === 2 && r.body.tasks.overdue === 1 && !('workload' in r.body) && !('people' in r.body));
     check('employee: unread notification count present', r, 200, typeof r.body.unreadNotifications === 'number');
 
-    // my hours today: a closed 60-minute session that ended 30 min ago (clipped at IST midnight if needed)
-    const todayStart = ist.istDayStart(today).getTime();
-    await prisma.session.create({ data: { userId: emp2.id, loginAt: new Date(now - 90 * 60000), logoutAt: new Date(now - 30 * 60000), lastSeenAt: new Date(now - 30 * 60000), logoutType: 'manual' } });
-    const expected = Math.round(Math.max(0, (now - 30 * 60000) - Math.max(now - 90 * 60000, todayStart)) / 60000);
+    // attendance was removed: no hours on the dashboard
     const e2 = await login('emp2@test.local', P);
     r = await call('GET', '/dashboard', e2);
-    check(`employee: my hours today ≈ ${expected} min, week ≥ today`, r, 200,
-      Math.abs(r.body.myAttendance?.todayMinutes - expected) <= 1 && r.body.myAttendance.weekMinutes >= r.body.myAttendance.todayMinutes);
+    check('employee: no attendance hours on the dashboard', r, 200, !('myAttendance' in r.body));
 
     r = await call('GET', '/dashboard', admin);
     check('admin: office-wide counts + people breakdown', r, 200,
@@ -158,14 +154,7 @@ async function cleanup() {
     c = await raw('/reports/tasks?from=2026-11-01&to=2026-11-30&format=csv', mA);
     check('task report CSV with TOTAL row', c, 200, c.text.includes('\r\nTOTAL,') && c.text.includes('On-time %') && c.text.includes(',50%,'));
 
-    await prisma.session.create({ data: { userId: emp1.id, loginAt: nov('03', '09:00'), logoutAt: nov('03', '17:30'), lastSeenAt: nov('03', '17:30'), logoutType: 'manual' } });
-    c = await raw(`/attendance/summary?from=2026-11-01&to=2026-11-30&userId=${emp1.id}&format=csv`, mA);
-    check('attendance CSV row: IST times, 8:30 worked', c, 200,
-      c.text.includes('T Emp 1,employee,,2026-11-03,2026-11-03 09:00,2026-11-03 17:30,8:30,510,1'));
-    c = await raw(`/attendance/sessions?from=2026-11-01&to=2026-11-30&userId=${emp1.id}&format=csv`, mA);
-    check('sessions CSV', c, 200, c.text.includes('Login (IST)') && c.text.includes('2026-11-03 09:00,2026-11-03 17:30,8:30,manual'));
-    r = await call('GET', `/attendance/summary?from=2026-11-01&to=2026-11-30&userId=${emp1.id}`, mA);
-    check('attendance JSON still works (no reportsToId leak)', r, 200, r.body.users?.[0]?.totalMinutes === 510 && !('reportsToId' in r.body.users[0].user));
+    check('attendance API is gone', await call('GET', '/attendance/summary', mA), 404);
   } catch (err) {
     fail++;
     console.error('CRASH', err);

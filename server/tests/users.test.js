@@ -49,6 +49,7 @@ const login = async (email, password) => (await call('POST', '/auth/login', null
     r = await call('POST', '/users', mA, { name: 'Test Emp 2', email: 'emp2@test.local', password: P, reportsToId: mgrB.id });
     check('manager adds employee → forced into own team', r, 201, r.body.user?.reportsToId === mgrA.id);
     const emp2 = r.body.user;
+    check('…waiting for the admin, then approved', await call('POST', `/users/${emp2.id}/approve`, admin), 200);
     check('manager tries to add a manager → 403', await call('POST', '/users', mA, { name: 'X', email: 'x5@test.local', password: P, role: 'manager' }), 403);
     r = await call('GET', '/users', mA);
     check('manager list = own team only (2)', r, 200, r.body.users?.length === 2 && r.body.users.every((u) => u.reportsToId === mgrA.id));

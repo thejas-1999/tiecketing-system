@@ -7,7 +7,7 @@ import { cx } from '../lib/styles'
 import { useToast } from '../lib/toast'
 import { useUnreadCount } from '../lib/useUnreadCount'
 import type { AppNotification, NotificationType } from '../types'
-import { AlertIcon, BellIcon, CheckIcon, ClockIcon, PencilIcon, TasksIcon, UserMinusIcon } from './icons'
+import { AlertIcon, BellIcon, CheckIcon, ClockIcon, PencilIcon, TasksIcon, UserMinusIcon, UsersIcon } from './icons'
 import { Spinner } from './ui'
 
 const LIST_LIMIT = 20
@@ -20,11 +20,13 @@ const KIND: Record<NotificationType, { icon: ComponentType<SVGProps<SVGSVGElemen
   task_updated: { icon: PencilIcon, tone: 'bg-sky-100 text-sky-600', label: 'Updated' },
   task_unassigned: { icon: UserMinusIcon, tone: 'bg-slate-100 text-slate-500', label: 'Removed' },
   employee_idle: { icon: ClockIcon, tone: 'bg-amber-100 text-amber-600', label: 'No tasks' },
+  user_approval: { icon: UsersIcon, tone: 'bg-violet-100 text-violet-600', label: 'Approval' },
 }
 
 // Where clicking a notification goes. After "task_unassigned" the task is someone else's → nowhere.
 function linkFor(n: AppNotification): string | null {
   if (n.type === 'employee_idle') return '/users?show=free' // the "No tasks" list
+  if (n.type === 'user_approval') return '/users?show=pending' // requests waiting for the admin
   if (n.taskId !== null && n.type !== 'task_unassigned') return `/tasks?task=${n.taskId}`
   return null
 }

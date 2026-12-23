@@ -36,7 +36,7 @@
 ## Why
 
 Small offices often track work on WhatsApp groups and spreadsheets: tasks get lost, deadlines pass quietly, and nobody knows who is free.
-**MIT Office Tasks** gives every task an owner and a deadline, alerts the right people automatically, and records attendance from login time.
+**MIT Office Tasks** gives every task an owner and a deadline, alerts the right people automatically, and keeps the admin in control of who joins each team.
 It is free to run, needs no cloud, and the data never leaves the office: one PC runs it, and everyone else uses a browser.
 
 ## Features
@@ -48,11 +48,12 @@ It is free to run, needs no cloud, and the data never leaves the office: one PC 
 | **Notifications** | A bell with an unread count for new, changed, reassigned, completed and overdue tasks. Click a notification to open the task. |
 | **"No tasks" view** | Shows who is free, for how long, and how much of that time they were logged in, with one click to **Give a task**. |
 | **Idle alerts** | If an employee is logged in for more than 2 hours with no task, their manager is alerted every hour. Only logged-in time counts. |
+| **Passing tasks on** | A manager can pass a task the admin gave them to someone in their team, move it, or take it back. The admin stays the assigner and is kept informed. |
 | **User management** | Add people, reset passwords and deactivate safely: a warning lists open tasks and offers to **move them to someone else** first. |
-| **Attendance** | Recorded automatically from login sessions with a heartbeat, plus an auto-logout when the browser closes. Overlapping tabs are counted once. Shows who is online now. |
-| **Dashboards** | Separate views for admin, manager and employee: open, overdue, due today, completed, hours and workload. |
+| **Admin approval** | Employees a manager adds wait for the admin's approval before they can log in. The admin approves or declines from the People page. |
+| **Dashboards** | Separate views for admin, manager and employee: open, overdue, due today, completed, who's online and workload. |
 | **Reports** | On-time rate, average time to finish and per-person performance for any date range. |
-| **Excel export** | CSV downloads (with a UTF-8 BOM, protected against formula injection) for daily attendance, login sessions, performance and the task list. |
+| **Excel export** | CSV downloads (with a UTF-8 BOM, protected against formula injection) for performance and the task list. |
 | **Responsive** | Tables on desktop, cards on phones. Works on any device on the office Wi-Fi. |
 | **Secure by default** | bcrypt passwords, JWT sessions, login rate limiting, role checks on every API route, CSP and other security headers. Refuses to start in production with a weak secret. |
 | **Office-ready** | One port serves both the website and the API. Includes start, update and backup scripts, plus a step-by-step installation guide. |
@@ -64,7 +65,7 @@ It is free to run, needs no cloud, and the data never leaves the office: one PC 
 <table>
   <tr>
     <td width="50%"><img src="docs/guide/img/01-login.png" alt="Login"><br><sub><b>Login</b></sub></td>
-    <td width="50%"><img src="docs/guide/img/02-emp-dashboard.png" alt="Employee dashboard"><br><sub><b>Employee dashboard:</b> overdue banner, deadlines, hours</sub></td>
+    <td width="50%"><img src="docs/guide/img/02-emp-dashboard.png" alt="Employee dashboard"><br><sub><b>Employee dashboard:</b> overdue banner, deadlines</sub></td>
   </tr>
   <tr>
     <td><img src="docs/guide/img/03-emp-tasks.png" alt="My tasks"><br><sub><b>My tasks:</b> Start → Mark complete, overdue in red</sub></td>
@@ -79,8 +80,7 @@ It is free to run, needs no cloud, and the data never leaves the office: one PC 
     <td><img src="docs/guide/img/19-mgr-deactivate.png" alt="Deactivate warning"><br><sub><b>Safe deactivation:</b> move open tasks first</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/guide/img/20-mgr-attendance.png" alt="Attendance"><br><sub><b>Attendance:</b> online now, hours per person</sub></td>
-    <td><img src="docs/guide/img/21-mgr-reports.png" alt="Reports"><br><sub><b>Reports:</b> on-time rate, per-person performance, CSV</sub></td>
+    <td colspan="2"><img src="docs/guide/img/21-mgr-reports.png" alt="Reports"><br><sub><b>Reports:</b> on-time rate, per-person performance, CSV</sub></td>
   </tr>
 </table>
 
@@ -97,9 +97,12 @@ It is free to run, needs no cloud, and the data never leaves the office: one PC 
 | Start / complete own tasks | ✔ | ✔ | — |
 | Create & assign tasks | — | to own team | to anyone |
 | Edit, reassign, reopen, delete | — | tasks they gave | any task |
-| Add people, reset passwords, deactivate | — | own team | everyone |
+| Pass on a task they were given | — | to own team | — |
+| Add people | — | own team, after admin approval | everyone |
+| Approve or decline people managers add | — | — | ✔ |
+| Reset passwords, deactivate | — | own team | everyone |
 | Change emails, roles, reporting lines | — | — | ✔ |
-| Attendance & reports | own | own team | everyone |
+| Reports | own | own team | everyone |
 | "No tasks" view & idle alerts | — | own team | managers & employees |
 
 ## Tech stack
@@ -164,7 +167,7 @@ cd client && npm test
 cd client && npx oxlint src && npm run build
 ```
 
-The backend suites cover users, tasks, notifications, attendance, deactivation, edge cases (concurrency, limits, rate limiting), dashboards, availability, idle alerts, the admin's own account and serving the website.
+The backend suites cover users, tasks, notifications, admin approval, passing tasks on, deactivation, edge cases (concurrency, limits, rate limiting), dashboards, availability, idle alerts, the admin's own account and serving the website.
 They create and delete their own `@test.local` users, so **don't run them on a live office database.**
 
 ## Project structure
@@ -174,17 +177,17 @@ ticketing/
 ├── server/                    Express API + serves the built website
 │   ├── prisma/                schema.prisma, migrations, seed.js
 │   ├── src/
-│   │   ├── controllers/       auth, users, tasks, notifications, attendance, dashboard, reports, availability
+│   │   ├── controllers/       auth, users, tasks, notifications, dashboard, reports, availability
 │   │   ├── routes/            one router per area, role checks
 │   │   ├── jobs/              overdue checker, idle checker, session closer, cleanup (node-cron)
-│   │   ├── lib/               visibility rules, attendance maths, CSV, IST dates, validation, web app serving
+│   │   ├── lib/               visibility rules, login-time maths, CSV, IST dates, validation, web app serving
 │   │   ├── middleware/        auth, requireRole, login rate limiter
 │   │   └── server.js
 │   ├── scripts/               reset-admin-password.js
 │   └── tests/                 API test suites + run-all.js
 ├── client/                    React + Vite + TypeScript + Tailwind
 │   └── src/
-│       ├── pages/             Dashboard, tasks/, users/, Attendance, Reports, Login
+│       ├── pages/             Dashboard, tasks/, users/, Reports, Login
 │       ├── components/        Layout, Modal, NotificationBell, DateRangeBar, ui kit, icons
 │       ├── auth/              AuthContext (login, heartbeat, session end)
 │       └── lib/               api client, rules, dates, formatting, downloads
