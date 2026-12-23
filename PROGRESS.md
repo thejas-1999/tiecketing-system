@@ -53,7 +53,7 @@ An office task-ticketing web app, completely free to run. Two separate versions 
 - `POST /api/tasks` takes `assignedToIds: [..]` (max 50; all or nobody) — `assignedToId` still works. Tasks come back with `others` (names for everyone; status/id only of copies the user may open).
 - Edit: `applyToAll: true` also changes the copies of those who haven't finished. Delete: `?all=true` deletes every copy.
 - Nobody can hold two copies through edit or pass-on (400). Not possible yet: adding a person to a task that already exists.
-- Still to do: README and user guide (guide tool `shoot.js` must tick a checkbox in "Assign to" now, not choose from a dropdown).
+- README and user guide cover it (guide B3; pictures 12, 26, 27, taken by `shoot.js`).
 
 ## Modules & status
 Build order: 7 → 1 → 2 → 3 → 5 → 4 → 6

@@ -113,6 +113,7 @@
 
 <h3>Opening a task</h3>
 <p>Click a task's title to see everything about it: the full description, deadline, who gave it to you and when it was created, started and completed.</p>
+<p>If the same task was given to several people, you see their names under <b>Also given to</b>. You each have your <b>own copy</b>: marking yours complete doesn't finish theirs.</p>
 <figure><img src="img/04-emp-task-detail.png" alt=""><figcaption>Task details — the button at the bottom does the next step (here: Start)</figcaption></figure>
 <div class="warn"><b>Made a mistake?</b> You can only move a task forward. If you marked something complete by accident, or the deadline is not realistic, tell your manager — they can reopen the task or change the deadline.</div>
 
@@ -182,13 +183,26 @@
       <li>On the <b>Tasks</b> page click <b>+ New task</b>.</li>
       <li>Write a clear <b>Title</b> and, if useful, a <b>Description</b> (what "done" means).</li>
       <li>Choose the <b>Deadline</b> (date and time, Indian time) and the <b>Priority</b>.</li>
-      <li>In <b>Assign to</b> choose the person.</li>
-      <li>Click <b>Create task</b>. The person is notified immediately.</li>
+      <li>In <b>Assign to</b> tick the person, or <b>several people</b>. <b>Select all</b> ticks everyone.</li>
+      <li>Click <b>Create task</b>. Everyone you ticked is notified immediately.</li>
     </ol>
     <div class="tip"><b>Tip:</b> one task = one piece of work with one deadline. Split big jobs into smaller tasks — it makes progress and reports much clearer.</div>
   </div>
-  <figure><img src="img/12-mgr-new-task.png" alt=""><figcaption>The New task form</figcaption></figure>
+  <figure><img src="img/12-mgr-new-task.png" alt=""><figcaption>The New task form, with three people ticked</figcaption></figure>
 </div>
+
+<h4>One task for several people</h4>
+<p>Everyone you tick gets their <b>own copy</b> of the task and marks it complete themselves. On the Tasks page each person has their own row, with a small tag such as "3 people".</p>
+<figure><img src="img/26-mgr-shared-list.png" alt=""><figcaption>One task given to three people: Arjun has finished, the others haven't started</figcaption></figure>
+<p>Open any of the rows to see how the others are doing under <b>Also given to</b>. Click a name to open that person's copy.</p>
+<figure><img src="img/27-mgr-shared-detail.png" alt=""><figcaption>Also given to: the other people and their status</figcaption></figure>
+<ul>
+  <li><b>Edit</b> changes the task for <b>everyone who hasn't finished</b>. Untick "Change it for everyone who hasn't finished" to change only this person's copy.</li>
+  <li><b>Delete</b> removes only this person's copy, unless you tick <b>Delete it for everyone</b> (that also deletes finished copies).</li>
+  <li><b>Someone forgotten?</b> You can't add a person to a task that already exists. Create a new task for them.</li>
+  <li>In reports it counts as one task <b>for each person</b>. You can choose up to 50 people at once.</li>
+</ul>
+<div class="tip"><b>When to use it:</b> for work that <b>everyone must do</b>, such as reading a policy or sending a weekly report. If the job only needs doing once, give it to one person, who is then responsible for it.</div>
 
 <h3>B4. Following up a task</h3>
 <figure><img src="img/13-mgr-task-detail.png" alt=""><figcaption>A task you gave: you can set any status, edit it or delete it</figcaption></figure>
@@ -247,7 +261,7 @@
   <li><b>Logged in meanwhile</b> — how much of that time they actually had the app open (orange after 2 hours), and whether they are <b>online now</b>;</li>
   <li><b>Last task finished</b>.</li>
 </ul>
-<p>Click <b>Give a task</b> — the New task form opens with that person already chosen.</p>
+<p>Click <b>Give a task</b> — the New task form opens with that person already ticked.</p>
 <div class="note"><b>Automatic alert:</b> if an employee is logged in for <b>more than 2 hours with no task</b>, their direct manager gets a "has no tasks" notification, repeated <b>every hour</b> until they get a task or log out. Time when they are logged out is not counted.</div>
 
 <h3>B8. Passing on a task you were given</h3>
@@ -407,7 +421,7 @@
 <figure><img src="img/35-adm-tasks.png" alt=""><figcaption>Tasks: every task in the office, and the admin's notifications</figcaption></figure>
 <ul>
   <li>The admin sees <b>every task</b>. Filter by person with the <b>Anyone</b> box to check one team or person.</li>
-  <li><b>+ New task</b>: the admin can give a task to <b>any</b> manager or employee, for example a report for a manager.</li>
+  <li><b>+ New task</b>: the admin can give a task to <b>any</b> manager or employee, or to several at once (see B3), for example a report for a manager.</li>
   <li>The admin can <b>edit, reassign, reopen or delete any task</b>, including tasks given by managers. Use this mainly when a manager is away.</li>
   <li>The admin receives a <b>"Deadline passed"</b> notification for every overdue task in the office.</li>
   <li>When a manager <b>passes on</b> a task you gave them, you are told who is doing it, at every step. You stay as the person who gave it, and you hear when it is completed.</li>

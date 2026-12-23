@@ -44,6 +44,7 @@ It is free to run, needs no cloud, and the data never leaves the office: one PC 
 | | |
 |---|---|
 | **Tasks** | Create, assign and track tasks with a priority and a deadline. Pending → In Progress → Completed, with filters, search and links straight to a task. |
+| **One task, several people** | Tick any number of people (up to 50) when creating a task. Each gets their own copy with its own status, so reports stay correct per person; one edit can update everyone who hasn't finished. |
 | **Overdue alerts** | A background job flags tasks past their deadline and notifies the assigner, the manager and the admin, once per task. |
 | **Notifications** | A bell with an unread count for new, changed, reassigned, completed and overdue tasks. Click a notification to open the task. |
 | **"No tasks" view** | Shows who is free, for how long, and how much of that time they were logged in, with one click to **Give a task**. |
@@ -75,7 +76,7 @@ It is free to run, needs no cloud, and the data never leaves the office: one PC 
     <td><img src="docs/guide/img/11-mgr-tasks.png" alt="Team tasks"><br><sub><b>Team tasks</b> with filters by status, priority and person</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/guide/img/12-mgr-new-task.png" alt="New task"><br><sub><b>Giving a task:</b> deadline in IST, priority, assignee</sub></td>
+    <td><img src="docs/guide/img/12-mgr-new-task.png" alt="New task"><br><sub><b>Giving a task:</b> deadline in IST, priority, one or more people</sub></td>
     <td><img src="docs/guide/img/14-mgr-bell.png" alt="Notifications"><br><sub><b>Notifications:</b> idle alert, deadline passed, completed</sub></td>
   </tr>
   <tr>
@@ -185,15 +186,15 @@ The full guide covers the firewall rule, start-up with Task Scheduler, backups, 
 ## Tests
 
 ```bash
-# Backend: 400 checks across 14 suites (the server must be running: npm run dev)
+# Backend: 434 checks across 15 suites (the server must be running: npm run dev)
 cd server && npm run test:api
 
-# Frontend: 149 tests, no server needed
+# Frontend: 154 tests, no server needed
 cd client && npm test
 cd client && npx oxlint src && npm run build
 ```
 
-The backend suites cover users, tasks, notifications, admin approval, passing tasks on, the manager hierarchy, custom roles, deactivation, edge cases (concurrency, limits, rate limiting), dashboards, reports, availability, idle alerts, the admin's own account and serving the website.
+The backend suites cover users, tasks, one task for several people, notifications, admin approval, passing tasks on, the manager hierarchy, custom roles, deactivation, edge cases (concurrency, limits, rate limiting), dashboards, reports, availability, idle alerts, the admin's own account and serving the website.
 They create and delete their own `@test.local` users, so **don't run them on a live office database.**
 
 ## Project structure
@@ -249,7 +250,7 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 
 | Document | For |
 |---|---|
-| [User Guide (PDF)](docs/MIT-Office-Tasks-User-Guide.pdf) | Employees, managers and the admin: every screen, plus the admin's duties and responsibilities (31 pages, with screenshots) |
+| [User Guide (PDF)](docs/MIT-Office-Tasks-User-Guide.pdf) | Employees, managers and the admin: every screen, plus the admin's duties and responsibilities (32 pages, with screenshots) |
 | [Installation Guide (PDF)](docs/MIT-Office-Tasks-Installation-Guide.pdf) | Installing on the office server PC, step by step |
 | [HANDOVER.md](HANDOVER.md) | Handing the project over to a client, with a checklist |
 | [DEPLOY.md](DEPLOY.md) | Putting it online for free (Render + TiDB Cloud) |
