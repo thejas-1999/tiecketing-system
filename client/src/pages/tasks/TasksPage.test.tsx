@@ -155,18 +155,18 @@ describe('Tasks page — status changes', () => {
 })
 
 describe('Tasks page — create, edit, delete', () => {
-  it('manager creates a task: deadline sent as IST, assignee as a number', async () => {
+  it('manager creates a task: deadline sent as IST, assignee ids as numbers', async () => {
     const { calls } = setup('manager', [], { 'POST /tasks': [201, { task: makeTask() }] })
     await userEvent.click(await screen.findByRole('button', { name: '+ New task' }))
     const dialog = screen.getByRole('dialog', { name: 'New task' })
     await userEvent.type(within(dialog).getByLabelText('Title'), 'Fix printer')
     fireEvent.change(within(dialog).getByLabelText('Deadline (IST)'), { target: { value: '2030-01-15T18:00' } })
     await userEvent.selectOptions(within(dialog).getByLabelText('Priority'), 'high')
-    await userEvent.selectOptions(within(dialog).getByLabelText('Assign to'), '4')
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: /Arjun Rao/ }))
     await userEvent.click(within(dialog).getByRole('button', { name: 'Create task' }))
 
     await waitFor(() => expect(calls.find((c) => c.method === 'POST' && c.path === '/tasks')?.body).toEqual({
-      title: 'Fix printer', description: null, priority: 'high', deadline: '2030-01-15T18:00:00+05:30', assignedToId: 4,
+      title: 'Fix printer', description: null, priority: 'high', deadline: '2030-01-15T18:00:00+05:30', assignedToIds: [4],
     }))
     expect(await screen.findByText('Task "Fix printer" created')).toBeInTheDocument()
     expect(screen.queryByRole('dialog', { name: 'New task' })).not.toBeInTheDocument()
@@ -190,7 +190,7 @@ describe('Tasks page — create, edit, delete', () => {
     const dialog = screen.getByRole('dialog', { name: 'New task' })
     await userEvent.type(within(dialog).getByLabelText('Title'), 'X')
     fireEvent.change(within(dialog).getByLabelText('Deadline (IST)'), { target: { value: '2030-01-15T18:00' } })
-    await userEvent.selectOptions(within(dialog).getByLabelText('Assign to'), '3')
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: /Priya Sharma/ }))
     await userEvent.click(within(dialog).getByRole('button', { name: 'Create task' }))
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('own team members')
     expect(screen.getByRole('dialog', { name: 'New task' })).toBeInTheDocument() // stays open
@@ -235,6 +235,67 @@ describe('Tasks page — create, edit, delete', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     await userEvent.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+})
+
+describe('Tasks page — one task for several people', () => {
+  const SHARED = makeTask({ others: [{ name: 'Arjun Rao', taskId: 11, status: 'in_progress' }, { name: 'Sneha Iyer', taskId: 12, status: 'completed' }] })
+  const openShared = async (button: string) => {
+    await userEvent.click(within(await screen.findByRole('table')).getByText('Prepare sales report'))
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: button }))
+  }
+
+  it('creates it for everyone ticked with "Select all"', async () => {
+    const { calls } = setup('manager', [], { 'POST /tasks': [201, {}] })
+    await userEvent.click(await screen.findByRole('button', { name: '+ New task' }))
+    const dialog = screen.getByRole('dialog', { name: 'New task' })
+    await userEvent.type(within(dialog).getByLabelText('Title'), 'Read the policy')
+    fireEvent.change(within(dialog).getByLabelText('Deadline (IST)'), { target: { value: '2030-01-15T18:00' } })
+    await userEvent.click(await within(dialog).findByRole('button', { name: 'Select all' }))
+    expect(within(dialog).getByText('2 people chosen')).toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Create task' }))
+    expect(await screen.findByText('Task "Read the policy" created for 2 people')).toBeInTheDocument()
+    expect(calls.find((c) => c.method === 'POST' && c.path === '/tasks')?.body).toMatchObject({ assignedToIds: [3, 4] })
+  })
+
+  it('shows who else has it, with their status', async () => {
+    setup('manager', [SHARED])
+    const table = await screen.findByRole('table')
+    expect(within(table).getByText('3 people')).toBeInTheDocument()
+    await userEvent.click(within(table).getByText('Prepare sales report'))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByText('Arjun Rao').closest('li')).toHaveTextContent('In Progress')
+    expect(within(dialog).getByText('Sneha Iyer').closest('li')).toHaveTextContent('Completed')
+  })
+
+  it('an edit goes to everyone unless unticked', async () => {
+    const { calls } = setup('manager', [SHARED], { 'PATCH /tasks/10': [200, {}] })
+    await openShared('Edit')
+    const dialog = screen.getByRole('dialog', { name: 'Edit task' })
+    expect(within(dialog).getByText('Also: Arjun Rao')).toBeInTheDocument() // not Sneha, who finished
+    await userEvent.selectOptions(within(dialog).getByLabelText('Priority'), 'low')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ priority: 'low', applyToAll: true }))
+  })
+
+  it('moving one copy to someone else never applies to everyone', async () => {
+    const { calls } = setup('manager', [SHARED], { 'PATCH /tasks/10': [200, {}] })
+    await openShared('Edit')
+    const dialog = screen.getByRole('dialog', { name: 'Edit task' })
+    await userEvent.selectOptions(within(dialog).getByLabelText('Assign to'), '4')
+    expect(within(dialog).getByRole('checkbox')).toBeDisabled()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ assignedToId: 4 }))
+  })
+
+  it('deletes one copy by default, or everyone\'s when ticked', async () => {
+    const { calls } = setup('manager', [SHARED], { 'DELETE /tasks/10': [200, {}], 'DELETE /tasks/10?all=true': [200, {}] })
+    await openShared('Delete')
+    const box = within(screen.getByRole('dialog')).getByRole('checkbox')
+    expect(box).not.toBeChecked()
+    await userEvent.click(box)
+    await userEvent.click(screen.getByRole('button', { name: 'Delete task' }))
+    await waitFor(() => expect(calls.find((c) => c.method === 'DELETE')?.path).toBe('/tasks/10?all=true'))
   })
 })
 

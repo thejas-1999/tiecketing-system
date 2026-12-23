@@ -4,17 +4,23 @@ const httpError = require('./httpError');
 const { teamIds } = require('./hierarchy');
 
 // Admin → any active manager or employee. Manager → anyone active below them, at any level.
-async function assertAssignable(byUser, userId) {
-  const user = await prisma.user.findUnique({ where: { id: userId } });
-  if (!user || !user.isActive) throw httpError(400, 'The new assignee must be an active user');
+// Checks everyone in one go; one person who isn't allowed → nobody gets the task.
+async function assertAllAssignable(byUser, userIds) {
+  const users = await prisma.user.findMany({ where: { id: { in: userIds }, isActive: true } });
+  if (users.length !== userIds.length) throw httpError(400, 'The new assignee must be an active user');
 
   if (byUser.role === 'admin') {
-    if (user.role === 'admin') throw httpError(400, "Tasks can't be assigned to the admin");
-  } else if (!(await teamIds(byUser)).includes(user.id)) {
-    throw httpError(403, 'Managers can only assign tasks to their own team members');
+    if (users.some((u) => u.role === 'admin')) throw httpError(400, "Tasks can't be assigned to the admin");
+  } else {
+    const team = await teamIds(byUser);
+    if (!userIds.every((id) => team.includes(id))) {
+      throw httpError(403, 'Managers can only assign tasks to their own team members');
+    }
   }
-  return user;
+  return users;
 }
+
+const assertAssignable = async (byUser, userId) => (await assertAllAssignable(byUser, [userId]))[0];
 
 // The list of people `byUser` may hand tasks to (for dropdowns), optionally leaving one out
 async function assignableWhere(byUser, exceptId) {
@@ -23,4 +29,4 @@ async function assignableWhere(byUser, exceptId) {
   return where;
 }
 
-module.exports = { assertAssignable, assignableWhere };
+module.exports = { assertAssignable, assertAllAssignable, assignableWhere };

@@ -9,19 +9,25 @@ const MAX_MESSAGE = 500; // matches the notifications.message column
 // - pass `db` = a transaction (tx) so the notification is saved together with the task change
 async function notify(recipientIds, { type, message, taskId = null }, db = prisma) {
   const unique = [...new Set(recipientIds.filter(Boolean))];
-  if (unique.length === 0) return 0;
+  return notifyEach(unique.map((recipientId) => ({ recipientId, type, message, taskId })), db);
+}
 
+// Different notifications for different people, saved in one go: [{ recipientId, type, message, taskId? }]
+async function notifyEach(items, db = prisma) {
+  if (items.length === 0) return 0;
   const active = await db.user.findMany({
-    where: { id: { in: unique }, isActive: true },
+    where: { id: { in: [...new Set(items.map((i) => i.recipientId))] }, isActive: true },
     select: { id: true },
   });
-  if (active.length === 0) return 0;
-
-  const text = message.length > MAX_MESSAGE ? `${message.slice(0, MAX_MESSAGE - 1)}…` : message;
-  const result = await db.notification.createMany({
-    data: active.map(({ id }) => ({ recipientId: id, type, message: text, taskId })),
-  });
-  return result.count;
+  const activeIds = new Set(active.map((u) => u.id));
+  const data = items.filter((i) => activeIds.has(i.recipientId)).map(({ recipientId, type, message, taskId = null }) => ({
+    recipientId,
+    type,
+    message: message.length > MAX_MESSAGE ? `${message.slice(0, MAX_MESSAGE - 1)}…` : message,
+    taskId,
+  }));
+  if (data.length === 0) return 0;
+  return (await db.notification.createMany({ data })).count;
 }
 
 // Ids of the active admin(s) — the fallback recipient when nobody else is responsible
@@ -42,4 +48,4 @@ function formatIST(date) {
   });
 }
 
-module.exports = { notify, adminIds, formatIST };
+module.exports = { notify, notifyEach, adminIds, formatIST };

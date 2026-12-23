@@ -62,6 +62,8 @@ export interface Task {
   delegatedBy?: { id: number; name: string } | null // the last manager who passed it on
   handovers?: { id: number; fromId: number; toId: number; from: { id: number; name: string } }[] // everyone who passed it on, in order
   isOverdue: boolean // deadline passed and not completed
+  // Given to several people: everyone else's copy. taskId and status only where you may open that copy.
+  others?: { name: string; taskId: number | null; status: TaskStatus | null }[]
 }
 
 export interface Dashboard {

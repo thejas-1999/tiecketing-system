@@ -35,18 +35,25 @@ An office task-ticketing web app, completely free to run. Two separate versions 
 - Node v25.8.1 (use LTS on the office server PC later)
 - Admin login (dev only): `admin@company.local` / `ChangeMe@123` — change before real use
 - API testing: REST Client extension, requests in `server/test.http`
-- Automated tests: `cd server` → `npm run test:api` (server must be running). 400 checks in `server/tests/`, test users end in `@test.local` and are deleted afterwards. **Run after every change.**
+- Automated tests: `cd server` → `npm run test:api` (server must be running). 434 checks in `server/tests/`, test users end in `@test.local` and are deleted afterwards. **Run after every change.**
 - Run API: `cd server` → `npm run dev` → http://localhost:5000/api/health
 - Run frontend: `cd client` → `npm run dev` → http://localhost:5173 (if 5173 is busy — e.g. another project — Vite picks 5174 and prints it)
-- Frontend tests: `cd client` → `npm test` (no server needed, API is faked). 149 tests
+- Frontend tests: `cd client` → `npm test` (no server needed, API is faked). 154 tests
 
 ## Database (6 tables, in `server/prisma/schema.prisma`)
 - `users` — name, email, password_hash, role (admin/manager/employee), position, is_active, is_approved, can_manage_people, idle_alerted_at, reports_to, created_by
 - `sessions` — user_id, login_at, logout_at, last_seen_at, logout_type (manual/auto)
-- `tasks` — title, description, priority, status, deadline, assigned_to, assigned_by, delegated_by, started_at, completed_at, overdue_notified
+- `tasks` — title, description, priority, status, deadline, assigned_to, assigned_by, delegated_by, group_id, started_at, completed_at, overdue_notified
 - `task_handovers` — task_id, from_id, to_id: who passed a task on, step by step (current chain only)
 - `notifications` — recipient_id, task_id, type, message (up to 500 chars), is_read
-- Migrations: `init`, `notification_types_and_longer_messages` (added task_updated, task_unassigned), `employee_idle_alerts`, `approval_and_delegation`, `manager_hierarchy`, `job_roles`
+- Migrations: `init`, `notification_types_and_longer_messages` (added task_updated, task_unassigned), `employee_idle_alerts`, `approval_and_delegation`, `manager_hierarchy`, `job_roles`, `task_groups`
+
+## One task for several people (2026-12-23, merged into `main`)
+- New task → tick one or more people. **Each person gets their own copy** (own status, alerts, reports); copies share `tasks.group_id`. One person → ordinary task, `group_id` empty.
+- `POST /api/tasks` takes `assignedToIds: [..]` (max 50; all or nobody) — `assignedToId` still works. Tasks come back with `others` (names for everyone; status/id only of copies the user may open).
+- Edit: `applyToAll: true` also changes the copies of those who haven't finished. Delete: `?all=true` deletes every copy.
+- Nobody can hold two copies through edit or pass-on (400). Not possible yet: adding a person to a task that already exists.
+- Still to do: README and user guide (guide tool `shoot.js` must tick a checkbox in "Assign to" now, not choose from a dropdown).
 
 ## Modules & status
 Build order: 7 → 1 → 2 → 3 → 5 → 4 → 6

@@ -3,7 +3,7 @@
 const { execFileSync } = require('child_process');
 const path = require('path');
 
-const files = ['users', 'tasks', 'notifications', 'deactivation', 'approval', 'delegation', 'hierarchy', 'roles', 'edge-cases', 'dashboard', 'availability', 'idle-alerts', 'admin-self', 'webapp'];
+const files = ['users', 'tasks', 'multi-assign', 'notifications', 'deactivation', 'approval', 'delegation', 'hierarchy', 'roles', 'edge-cases', 'dashboard', 'availability', 'idle-alerts', 'admin-self', 'webapp'];
 let failed = false;
 for (const name of files) {
   console.log(`\n===== ${name} =====`);

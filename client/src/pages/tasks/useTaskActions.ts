@@ -24,11 +24,11 @@ export function useTaskActions(onChanged: () => void) {
     }
   }
 
-  async function remove(task: Task) {
+  async function remove(task: Task, everyone = false) {
     setBusyId(task.id)
     try {
-      await api.delete(`/tasks/${task.id}`)
-      toast.show(`Deleted "${task.title}"`)
+      await api.delete(`/tasks/${task.id}${everyone ? '?all=true' : ''}`)
+      toast.show(`Deleted "${task.title}"${everyone ? ' for everyone' : ''}`)
       onChanged()
       return true
     } catch (err) {

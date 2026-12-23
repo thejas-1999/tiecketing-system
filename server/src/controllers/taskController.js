@@ -1,8 +1,9 @@
+const { randomUUID } = require('crypto');
 const prisma = require('../lib/prisma');
 const httpError = require('../lib/httpError');
-const { notify, adminIds, formatIST } = require('../lib/notify');
+const { notify, notifyEach, adminIds, formatIST } = require('../lib/notify');
 const validate = require('../lib/validate');
-const { assertAssignable } = require('../lib/assignable');
+const { assertAssignable, assertAllAssignable } = require('../lib/assignable');
 const { taskVisibleWhere: visibleWhere } = require('../lib/visibility');
 
 // Extra data sent with every task: who it's for and who assigned it
@@ -32,6 +33,62 @@ const withOverdue = (task) => ({
   ...task,
   isOverdue: task.status !== 'completed' && task.deadline < new Date(),
 });
+
+// ---------- one task given to several people ----------
+// Everyone gets their own copy (own status, own deadline alerts, own place in the reports).
+// Copies share a groupId.
+const MAX_PEOPLE = 50;
+
+const groupCopies = (task) =>
+  task.groupId ? prisma.task.findMany({ where: { groupId: task.groupId, id: { not: task.id } }, include: taskInclude }) : [];
+
+// Add `others`: who else has this task. Everyone in it sees the names; status and id only
+// of copies this user may open anyway.
+async function present(req, tasks) {
+  const groupIds = [...new Set(tasks.map((t) => t.groupId).filter(Boolean))];
+  if (groupIds.length === 0) return tasks.map((t) => ({ ...withOverdue(t), others: [] }));
+
+  const inGroups = { groupId: { in: groupIds } };
+  const [copies, visible] = await Promise.all([
+    prisma.task.findMany({
+      where: inGroups,
+      select: { id: true, groupId: true, status: true, assignedTo: { select: { name: true } } },
+      orderBy: { id: 'asc' },
+    }),
+    prisma.task.findMany({ where: { AND: [inGroups, await visibleWhere(req.user)] }, select: { id: true } }),
+  ]);
+  const visibleIds = new Set(visible.map((t) => t.id));
+  return tasks.map((t) => ({
+    ...withOverdue(t),
+    others: copies.filter((c) => t.groupId && c.groupId === t.groupId && c.id !== t.id).map((c) => ({
+      name: c.assignedTo.name,
+      taskId: visibleIds.has(c.id) ? c.id : null,
+      status: visibleIds.has(c.id) ? c.status : null,
+    })),
+  }));
+}
+const presentOne = async (req, task) => (await present(req, [task]))[0];
+
+// The same person shouldn't end up with two copies of one task
+async function assertNotInGroup(task, person) {
+  if (!task.groupId) return;
+  const copy = await prisma.task.findFirst({ where: { groupId: task.groupId, assignedToId: person.id, id: { not: task.id } } });
+  if (copy) throw httpError(400, `${person.name} already has this task`);
+}
+
+// Body: assignedToIds: [3, 4] (several people) or assignedToId: 3
+function parseAssignees(body) {
+  if (body.assignedToIds === undefined) {
+    if (body.assignedToId == null) throw httpError(400, 'assignedToId is required');
+    return [parseId(body.assignedToId, 'assignedToId')];
+  }
+  if (!Array.isArray(body.assignedToIds) || body.assignedToIds.length === 0) {
+    throw httpError(400, 'Choose at least one person');
+  }
+  const ids = [...new Set(body.assignedToIds.map((id) => parseId(id, 'assignedToIds')))];
+  if (ids.length > MAX_PEOPLE) throw httpError(400, `A task can be given to at most ${MAX_PEOPLE} people at once`);
+  return ids;
+}
 
 async function findVisibleTask(req, id) {
   const task = await prisma.task.findFirst({
@@ -102,49 +159,60 @@ exports.list = async (req, res) => {
     include: taskInclude,
     orderBy: [{ deadline: 'asc' }, { id: 'asc' }], // most urgent first
   });
-  res.json({ tasks: tasks.map(withOverdue) });
+  res.json({ tasks: await present(req, tasks) });
 };
 
 // ---------- GET /api/tasks/:id ----------
 exports.getOne = async (req, res) => {
   const task = await findVisibleTask(req, parseId(req.params.id));
-  res.json({ task: withOverdue(task) });
+  res.json({ task: await presentOne(req, task) });
 };
 
 // ---------- POST /api/tasks ----------
-// Body: { title, description?, priority?, deadline, assignedToId }
+// Body: { title, description?, priority?, deadline, assignedToIds: [..] } (or assignedToId for one person)
+// Returns `tasks` (one per person) and `task` (the first)
 exports.create = async (req, res) => {
   const title = parseTitle(req.body.title);
   const description = parseDescription(req.body.description);
   const priority = parsePriority(req.body.priority || 'medium');
   const deadline = parseDeadline(req.body.deadline);
-  if (req.body.assignedToId == null) throw httpError(400, 'assignedToId is required');
-  const assignedToId = parseId(req.body.assignedToId, 'assignedToId');
-  await assertAssignable(req.user, assignedToId);
+  const people = parseAssignees(req.body);
+  await assertAllAssignable(req.user, people);
 
-  // Save the task and its "new task" notification together (both or neither)
-  const task = await prisma.$transaction(async (tx) => {
-    const created = await tx.task.create({
-      data: { title, description, priority, deadline, assignedToId, assignedById: req.user.id },
-      include: taskInclude,
-    });
-    await notify([assignedToId], {
+  // Save the task(s) and the "new task" notifications together (all or nothing)
+  const common = { title, description, priority, deadline, assignedById: req.user.id };
+  const others = people.length - 1;
+  const created = await prisma.$transaction(async (tx) => {
+    let tasks;
+    if (others === 0) {
+      tasks = [await tx.task.create({ data: { ...common, assignedToId: people[0] }, include: taskInclude })];
+    } else {
+      const groupId = randomUUID();
+      await tx.task.createMany({ data: people.map((assignedToId) => ({ ...common, assignedToId, groupId })) });
+      tasks = await tx.task.findMany({ where: { groupId }, include: taskInclude, orderBy: { id: 'asc' } });
+    }
+    const withOthers = others ? ` and ${others} other${others === 1 ? '' : 's'}` : '';
+    await notifyEach(tasks.map((t) => ({
+      recipientId: t.assignedToId,
       type: 'task_assigned',
-      taskId: created.id,
-      message: `${req.user.name} assigned you "${title}" (due ${formatIST(deadline)})`,
-    }, tx);
-    return created;
+      taskId: t.id,
+      message: `${req.user.name} assigned you${withOthers} "${title}" (due ${formatIST(deadline)})`,
+    })), tx);
+    return tasks;
   });
-  res.status(201).json({ task: withOverdue(task) });
+  const tasks = await present(req, created);
+  res.status(201).json({ task: tasks[0], tasks });
 };
 
 // ---------- PATCH /api/tasks/:id ----------
 // Edit details: title, description, priority, deadline, assignedToId (admin or the assigner)
+// applyToAll: true → also change the copies of everyone else who hasn't finished yet
 exports.update = async (req, res) => {
   const task = await findVisibleTask(req, parseId(req.params.id));
   assertCanManage(req, task);
 
-  const body = req.body || {};
+  const { applyToAll = false, ...body } = req.body || {};
+  if (typeof applyToAll !== 'boolean') throw httpError(400, 'applyToAll must be true or false');
   if ('status' in body) throw httpError(400, 'Use PATCH /api/tasks/:id/status to change the status');
   const allowed = ['title', 'description', 'priority', 'deadline', 'assignedToId'];
   const notAllowed = Object.keys(body).filter((key) => !allowed.includes(key));
@@ -161,24 +229,36 @@ exports.update = async (req, res) => {
   }
   if ('assignedToId' in body) {
     data.assignedToId = parseId(body.assignedToId, 'assignedToId');
-    await assertAssignable(req.user, data.assignedToId);
+    const person = await assertAssignable(req.user, data.assignedToId);
+    if (applyToAll) throw httpError(400, "Changing the person can't be applied to everyone");
+    await assertNotInGroup(task, person);
   }
 
   const reassigned = data.assignedToId !== undefined && data.assignedToId !== task.assignedToId;
   if (reassigned) data.delegatedById = null; // the assigner chose a new person — any hand-over ends
 
-  // What really changed (for the assignee's notification)
-  const changes = [];
-  if (data.title !== undefined && data.title !== task.title) changes.push('title');
-  if (data.description !== undefined && data.description !== task.description) changes.push('description');
-  if (data.priority !== undefined && data.priority !== task.priority) changes.push(`priority → ${data.priority}`);
-  if (data.deadline !== undefined && data.deadline.getTime() !== task.deadline.getTime()) {
-    changes.push(`deadline → ${formatIST(data.deadline)}`);
-  }
+  // What really changes on one copy (for that person's notification)
+  const changesFor = (t) => {
+    const changes = [];
+    if (data.title !== undefined && data.title !== t.title) changes.push('title');
+    if (data.description !== undefined && data.description !== t.description) changes.push('description');
+    if (data.priority !== undefined && data.priority !== t.priority) changes.push(`priority → ${data.priority}`);
+    if (data.deadline !== undefined && data.deadline.getTime() !== t.deadline.getTime()) {
+      changes.push(`deadline → ${formatIST(data.deadline)}`);
+    }
+    return changes;
+  };
+  // Finished copies stay as they were: a new deadline would rewrite whether they were on time
+  const copies = applyToAll
+    ? (await groupCopies(task)).filter((t) => t.status !== 'completed' && canManage(req.user, t))
+    : [];
 
   const updated = await prisma.$transaction(async (tx) => {
     if (reassigned) await tx.taskHandover.deleteMany({ where: { taskId: task.id } });
     const saved = await tx.task.update({ where: { id: task.id }, data, include: taskInclude });
+    if (copies.length > 0) {
+      await tx.task.updateMany({ where: { id: { in: copies.map((t) => t.id) }, status: { not: 'completed' } }, data });
+    }
     if (reassigned) {
       // New person: "assigned to you". Old person: "taken off you".
       await notify([saved.assignedToId], {
@@ -191,16 +271,18 @@ exports.update = async (req, res) => {
         taskId: saved.id,
         message: `${req.user.name} moved "${task.title}" from you to ${saved.assignedTo.name}`,
       }, tx);
-    } else if (changes.length > 0 && task.status !== 'completed') {
-      await notify([saved.assignedToId], {
+    } else {
+      const changed = [task, ...copies].filter((t) => t.status !== 'completed' && changesFor(t).length > 0);
+      await notifyEach(changed.map((t) => ({
+        recipientId: t.assignedToId,
         type: 'task_updated',
-        taskId: saved.id,
-        message: `${req.user.name} updated "${saved.title}": ${changes.join(', ')}`,
-      }, tx);
+        taskId: t.id,
+        message: `${req.user.name} updated "${saved.title}": ${changesFor(t).join(', ')}`,
+      })), tx);
     }
     return saved;
   });
-  res.json({ task: withOverdue(updated) });
+  res.json({ task: await presentOne(req, updated) });
 };
 
 // ---------- PATCH /api/tasks/:id/status ----------
@@ -270,7 +352,7 @@ exports.updateStatus = async (req, res) => {
     }
     return tx.task.findUnique({ where: { id: task.id }, include: taskInclude });
   });
-  res.json({ task: withOverdue(updated) });
+  res.json({ task: await presentOne(req, updated) });
 };
 
 // ---------- POST /api/tasks/:id/delegate  (managers) ----------
@@ -301,6 +383,7 @@ exports.delegate = async (req, res) => {
     throw httpError(400, "You can't pass a task back to someone who gave it to you");
   }
   const to = takingBack ? { id: me.id, name: me.name } : await assertAssignable(me, toId);
+  if (!takingBack) await assertNotInGroup(task, to);
 
   const updated = await prisma.$transaction(async (tx) => {
     // Only if nobody moved it in the meantime
@@ -345,23 +428,28 @@ exports.delegate = async (req, res) => {
     }, tx);
     return saved;
   });
-  res.json({ task: withOverdue(updated) });
+  res.json({ task: await presentOne(req, updated) });
 };
 
 // ---------- DELETE /api/tasks/:id ----------
+// ?all=true → for everyone it was given to, finished or not
 exports.remove = async (req, res) => {
   const task = await findVisibleTask(req, parseId(req.params.id));
   assertCanManage(req, task);
 
+  const copies = req.query.all === 'true' ? (await groupCopies(task)).filter((t) => canManage(req.user, t)) : [];
+  const targets = [task, ...copies];
+
   await prisma.$transaction(async (tx) => {
-    await tx.task.delete({ where: { id: task.id } }); // its notifications are deleted too (cascade)
-    if (task.status !== 'completed') {
-      // Tell the employee it's gone (no taskId — the task no longer exists)
-      await notify([task.assignedToId], {
-        type: 'task_unassigned',
-        message: `${req.user.name} deleted the task "${task.title}"`,
-      }, tx);
-    }
+    // Their notifications are deleted too (cascade)
+    const { count } = await tx.task.deleteMany({ where: { id: { in: targets.map((t) => t.id) } } });
+    if (count === 0) throw httpError(404, 'Task not found');
+    // Tell the people it's gone (no taskId — the task no longer exists)
+    await notifyEach(targets.filter((t) => t.status !== 'completed').map((t) => ({
+      recipientId: t.assignedToId,
+      type: 'task_unassigned',
+      message: `${req.user.name} deleted the task "${t.title}"`,
+    })), tx);
   });
   res.json({ message: 'Task deleted' });
 };

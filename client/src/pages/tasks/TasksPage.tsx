@@ -26,6 +26,11 @@ type TabKey = (typeof TABS)[number]['key']
 
 const SEARCH_DELAY_MS = 300
 
+// Marks one copy of a task that was given to several people
+const SharedTag = ({ people }: { people: number }) => (
+  <span className="ml-2 whitespace-nowrap rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700">{people} people</span>
+)
+
 export default function TasksPage() {
   const { user } = useAuth() as { user: User }
   const [params, setParams] = useSearchParams()
@@ -76,6 +81,7 @@ export default function TasksPage() {
   const assignTo = Number(params.get('assignTo')) || undefined
   const closeForm = () => { setForm(null); if (newFromLink) updateParams({ new: null, assignTo: null }) }
   const [toDelete, setToDelete] = useState<Task | null>(null)
+  const [deleteForAll, setDeleteForAll] = useState(false)
   const toast = useToast()
 
   // The open task is in the URL too (?task=12) — that's how a notification opens its task.
@@ -181,7 +187,7 @@ export default function TasksPage() {
               return (
                 <li key={t.id} className={cx('rounded-xl bg-white p-4 shadow-sm ring-1', t.isOverdue ? 'ring-rose-200' : 'ring-slate-200')}>
                   <button className="block w-full text-left" onClick={() => openTask(t.id)}>
-                    <p className="font-medium text-slate-900">{t.title}</p>
+                    <p className="font-medium text-slate-900">{t.title}{!!t.others?.length && <SharedTag people={t.others.length + 1} />}</p>
                     <p className={cx('mt-1 text-xs', t.isOverdue ? 'font-medium text-rose-600' : 'text-slate-500')}>
                       Due {formatDateTime(t.deadline)}{showAssignee && ` · ${t.assignedTo.name}`}
                     </p>
@@ -218,7 +224,7 @@ export default function TasksPage() {
                   return (
                     <tr key={t.id} className={cx('cursor-pointer hover:bg-slate-50', t.isOverdue && 'bg-rose-50/40')} onClick={() => openTask(t.id)}>
                       <td className="max-w-xs px-4 py-3">
-                        <p className="truncate font-medium text-slate-900">{t.title}</p>
+                        <div className="flex items-center"><p className="truncate font-medium text-slate-900">{t.title}</p>{!!t.others?.length && <SharedTag people={t.others.length + 1} />}</div>
                         {t.description && <p className="truncate text-xs text-slate-500">{t.description}</p>}
                       </td>
                       {showAssignee && <td className="whitespace-nowrap px-4 py-3 text-slate-700">{t.assignedTo.name}</td>}
@@ -246,13 +252,15 @@ export default function TasksPage() {
 
       {selected && (
         <TaskDetailModal
+          key={selected.id}
           task={selected}
           user={user}
           busy={busyId === selected.id}
           onClose={closeTask}
           onStatus={(status) => changeStatus(selected, status)}
           onEdit={() => { setForm({ task: selected }); closeTask() }}
-          onDelete={() => { setToDelete(selected); closeTask() }}
+          onDelete={() => { setToDelete(selected); setDeleteForAll(false); closeTask() }}
+          onOpen={openTask}
           onPassOn={async (toId, toName) => { if (await passOn(selected, toId, toName)) closeTask() }}
         />
       )}
@@ -267,11 +275,18 @@ export default function TasksPage() {
       <ConfirmDialog
         open={!!toDelete}
         title="Delete this task?"
-        message={<>“{toDelete?.title}” will be removed for good. {toDelete && toDelete.status !== 'completed' && `${toDelete.assignedTo.name} will be told it was deleted.`}</>}
+        message={<>“{toDelete?.title}” will be removed for good. {toDelete && toDelete.status !== 'completed' && `${toDelete.assignedTo.name} will be told it was deleted.`}
+          {!!toDelete?.others?.length && (
+            <label className="mt-3 flex items-start gap-3 rounded-lg bg-slate-50 p-3 text-slate-700">
+              <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-indigo-600" checked={deleteForAll} onChange={(e) => setDeleteForAll(e.target.checked)} />
+              <span>Delete it for everyone, also finished copies ({toDelete.others.map((o) => o.name).join(', ')})</span>
+            </label>
+          )}
+        </>}
         confirmLabel="Delete task"
         loading={!!toDelete && busyId === toDelete.id}
         onCancel={() => setToDelete(null)}
-        onConfirm={async () => { if (toDelete && (await remove(toDelete))) setToDelete(null) }}
+        onConfirm={async () => { if (toDelete && (await remove(toDelete, deleteForAll))) setToDelete(null) }}
       />
     </>
   )

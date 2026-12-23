@@ -141,6 +141,9 @@ model Task {
   delegatedById Int?  @map("delegated_by")
   delegatedBy   User? @relation("DelegatedBy", fields: [delegatedById], references: [id], onDelete: SetNull)
 
+  // Given to several people at once: each has their own copy, and the copies share this id
+  groupId String? @map("group_id") @db.VarChar(36)
+
   startedAt       DateTime? @map("started_at")
   completedAt     DateTime? @map("completed_at")
   overdueNotified Boolean   @default(false) @map("overdue_notified")
@@ -155,6 +158,7 @@ model Task {
   @@index([assignedById])
   @@index([delegatedById])
   @@index([deadline, status])
+  @@index([groupId])
   @@map("tasks")
 }
 

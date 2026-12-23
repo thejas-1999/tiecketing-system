@@ -17,7 +17,7 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-export default function TaskDetailModal({ task, user, busy, onClose, onStatus, onEdit, onDelete, onPassOn }: {
+export default function TaskDetailModal({ task, user, busy, onClose, onStatus, onEdit, onDelete, onPassOn, onOpen }: {
   task: Task
   user: User
   busy: boolean
@@ -26,6 +26,7 @@ export default function TaskDetailModal({ task, user, busy, onClose, onStatus, o
   onEdit: () => void
   onDelete: () => void
   onPassOn?: (toUserId: number, toName: string) => void
+  onOpen?: (taskId: number) => void // another person's copy
 }) {
   const manage = canManageTask(user, task)
   const step = nextStepFor(user, task)
@@ -80,6 +81,23 @@ export default function TaskDetailModal({ task, user, busy, onClose, onStatus, o
           )}
         </Detail>
       </dl>
+
+      {!!task.others?.length && (
+        <div className="mt-5 border-t border-slate-100 pt-4">
+          <p className="text-sm font-medium text-slate-900">Also given to</p>
+          <p className="mt-0.5 text-xs text-slate-500">Each person has their own copy and their own status.</p>
+          <ul className="mt-2 max-h-48 space-y-1.5 overflow-y-auto">
+            {task.others.map((o, i) => (
+              <li key={o.taskId ?? `p${i}`} className="flex items-center justify-between gap-3 text-sm text-slate-700">
+                {o.taskId && onOpen
+                  ? <button className="truncate text-indigo-600 hover:underline" onClick={() => onOpen(o.taskId!)}>{o.name}</button>
+                  : <span className="truncate">{o.name}</span>}
+                {o.status && <StatusBadge status={o.status} />}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {passOn && (
         <div className="mt-5 border-t border-slate-100 pt-4">

@@ -465,7 +465,7 @@ describe('Users page — "No tasks" tab', () => {
     const row = within(await screen.findByRole('table')).getByText('Arjun Rao').closest('tr')!
     await userEvent.click(within(row).getByRole('button', { name: 'Give a task' }))
     const form = await screen.findByRole('dialog', { name: 'New task' })
-    await waitFor(() => expect(within(form).getByLabelText('Assign to')).toHaveValue('4'))
+    await waitFor(() => expect(within(form).getByRole('checkbox', { name: /Arjun Rao/ })).toBeChecked())
   })
 })
 
