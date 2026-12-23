@@ -77,6 +77,56 @@ exports.taskSummary = async (req, res) => {
   res.json({ from: range.from, to: range.to, users: rows, totals });
 };
 
+// ---------- GET /api/reports/trend ----------
+// How tasks turned out per day / week / month / year, counted by due date. The last row is the current period.
+// score = % finished on time, of the tasks with a result (on time, late or overdue).  ?period= ?userId=
+const PERIODS = {
+  day: { count: 14, startOf: (d) => d },
+  week: { count: 12, startOf: ist.startOfWeek },
+  month: { count: 12, startOf: ist.startOfMonth },
+  year: { count: 5, startOf: (d) => `${d.slice(0, 4)}-01-01` },
+};
+exports.trend = async (req, res) => {
+  const period = req.query.period ?? 'month';
+  if (!Object.hasOwn(PERIODS, period)) throw httpError(400, `period must be one of: ${Object.keys(PERIODS).join(', ')}`);
+  const { count, startOf } = PERIODS[period];
+  const users = await findVisibleUsers(req, { excludeAdmin: true });
+  const now = new Date();
+
+  // Newest first: the day before a period starts is in the period before it
+  const rows = [];
+  let from = startOf(ist.todayIST());
+  // 32 / 7 / 1 / 366 days later is always inside the next period
+  let next = startOf(ist.addDays(from, { day: 1, week: 7, month: 32, year: 366 }[period]));
+  for (let i = 0; i < count; i++) {
+    rows.unshift({ from, to: ist.addDays(next, -1), total: 0, onTime: 0, late: 0, overdue: 0, open: 0 });
+    next = from;
+    from = startOf(ist.addDays(from, -1));
+  }
+
+  const tasks = await prisma.task.findMany({
+    where: {
+      assignedToId: { in: users.map((u) => u.id) },
+      deadline: { gte: ist.istDayStart(rows[0].from), lt: ist.istDayStart(ist.addDays(rows.at(-1).to, 1)) },
+    },
+    select: { status: true, deadline: true, completedAt: true },
+  });
+  const byStart = new Map(rows.map((r) => [r.from, r]));
+  const FIELD = { on_time: 'onTime', late: 'late', overdue: 'overdue', open: 'open' };
+  for (const t of tasks) {
+    const row = byStart.get(startOf(ist.toISTDate(t.deadline)));
+    row.total++;
+    row[FIELD[resultOf(t, now)]]++;
+  }
+  res.json({
+    period,
+    rows: rows.map((r) => {
+      const results = r.onTime + r.late + r.overdue;
+      return { ...r, score: results ? Math.round((r.onTime / results) * 100) : null };
+    }),
+  });
+};
+
 // ---------- GET /api/reports/task-list ----------
 // Every task DUE in the range, with how it turned out (on time / late / overdue / open).
 // ?from= ?to= ?userId= (assignee) ?status= ?format=csv

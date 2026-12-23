@@ -140,7 +140,49 @@ async function cleanup() {
     check('employee task list = own only', r, 200, r.body.tasks?.length === 3);
     check('bad status → 400', await call('GET', '/reports/task-list?status=done', mA), 400);
 
+    // ===================== PERFORMANCE PER DAY / WEEK / MONTH / YEAR =====================
+    const back = (d) => new Date(ist.istDayStart(ist.addDays(today, -d)).getTime() + 12 * 3600000); // noon IST, d days ago
+    const done = (deadline, hoursLate) => ({ deadline, status: 'completed', completedAt: new Date(deadline.getTime() + hoursLate * 3600000) });
+    await prisma.task.deleteMany({ where: { assignedTo: { email: { endsWith: '@test.local' } } } });
+    await task({ assignedToId: emp1.id, ...done(back(1), -1) });
+    await task({ assignedToId: emp1.id, ...done(back(1), 5) });
+    await task({ assignedToId: emp2.id, ...done(back(1), -2) });
+    await task({ assignedToId: emp2.id, deadline: back(1) }); // never finished → overdue
+    await task({ assignedToId: emp2.id, deadline: new Date(tomorrowStart - 1) }); // due 23:59 IST today → still open
+    await task({ assignedToId: emp1.id, ...done(ist.istDayStart(ist.addDays(today, -3)), 0) }); // IST midnight, on the minute
+    await task({ assignedToId: emp3.id, assignedById: mgrB.id, ...done(back(1), -1) }); // other team
+    r = await call('GET', '/reports/trend?period=day', mA);
+    const days = r.body.rows || [];
+    const y = days.at(-2) || {};
+    check('daily: 14 days, the last is today', r, 200, days.length === 14 && days.at(-1).from === today && days.at(-1).to === today && days[0].from === ist.addDays(today, -13));
+    check('yesterday: 2 on time, 1 late, 1 overdue → 50%, own team only', r, 200, y.total === 4 && y.onTime === 2 && y.late === 1 && y.overdue === 1 && y.score === 50);
+    check('a task due later today is open, no score yet', r, 200, days.at(-1).open === 1 && days.at(-1).score === null);
+    check('due at IST midnight → counted on that IST day', r, 200, days.at(-4)?.onTime === 1 && days.at(-5)?.total === 0);
+    for (const [period, count] of [['week', 12], ['month', 12], ['year', 5]]) {
+      r = await call('GET', `/reports/trend?period=${period}`, mA);
+      const rows = r.body.rows || [];
+      const joined = rows.every((x, i) => x.from <= x.to && (i === 0 || ist.addDays(rows[i - 1].to, 1) === x.from));
+      const starts = rows.every((x) => (period === 'week' ? ist.startOfWeek(x.from) === x.from && ist.daysBetween(x.from, x.to) === 6
+        : period === 'month' ? x.from.endsWith('-01') : x.from.endsWith('-01-01') && x.to.endsWith('-12-31')));
+      check(`${period}: ${count} periods without gaps, today in the last, every task counted once`, r, 200,
+        rows.length === count && joined && starts && rows.at(-1).from <= today && rows.at(-1).to >= today && rows.reduce((n, x) => n + x.total, 0) === 6);
+    }
+    r = await call('GET', '/reports/trend', mA);
+    check('default is monthly', r, 200, r.body.period === 'month');
+    r = await call('GET', `/reports/trend?period=day&userId=${emp1.id}`, mA);
+    check('one person', r, 200, r.body.rows?.at(-2).total === 2 && r.body.rows.at(-2).score === 50);
+    r = await call('GET', '/reports/trend?period=year', e1n);
+    check('employee: own tasks only', r, 200, r.body.rows?.reduce((n, x) => n + x.total, 0) === 3);
+    check("employee asks for someone else's → 404", await call('GET', `/reports/trend?userId=${emp2.id}`, e1n), 404);
+    check("manager B can't see emp1's → 404", await call('GET', `/reports/trend?userId=${emp1.id}`, mB), 404);
+    check('unknown period → 400', await call('GET', '/reports/trend?period=hour', mA), 400);
+    check('trend without login → 401', await call('GET', '/reports/trend'), 401);
+
     // ===================== CSV =====================
+    await task({ title: 'R1 on time', assignedToId: emp1.id, createdAt: nov('05'), deadline: nov('10'), status: 'completed', completedAt: nov('09') });
+    await task({ title: 'R2 late', assignedToId: emp1.id, createdAt: nov('05'), deadline: nov('10'), status: 'completed', completedAt: nov('12') });
+    await task({ title: 'R3 open', assignedToId: emp1.id, createdAt: nov('20'), deadline: nov('25') });
+    await task({ title: 'R4 old', assignedToId: emp2.id, createdAt: at('2026-10-25T12:00:00+05:30'), deadline: nov('03'), status: 'completed', completedAt: nov('02') });
     await task({ title: '=HYPERLINK("http://evil","click")', assignedToId: emp1.id, createdAt: nov('15'), deadline: nov('16') });
     let c = await raw('/reports/task-list?from=2026-11-01&to=2026-11-30&format=csv', mA);
     const lines = c.text.split('\r\n');

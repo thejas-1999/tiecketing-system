@@ -38,7 +38,14 @@ describe('Reports page', () => {
     deadline: `${TODAY}T12:30:00.000Z`, completedAt: result === 'on_time' || result === 'late' ? `${TODAY}T10:00:00.000Z` : null,
     assignedTo: { id: 3, name: 'Priya Sharma' }, assignedBy: { id: 2, name: 'Ravi Kumar' },
   })
+  const row = (from: string, to: string, over = {}) => ({ from, to, total: 0, onTime: 0, late: 0, overdue: 0, open: 0, score: null, ...over })
+  const TREND = [200, { period: 'month', rows: [
+    row('2026-10-01', '2026-10-31'),
+    row('2026-11-01', '2026-11-30', { total: 4, onTime: 2, late: 1, overdue: 1, score: 50 }),
+    row('2026-12-01', '2026-12-31', { total: 6, onTime: 4, late: 1, open: 1, score: 80 }),
+  ] }] as [number, unknown]
   const REPORT: Routes = {
+    'GET /reports/trend': TREND,
     'GET /reports/tasks': [200, { users: [{ user: PRIYA, ...STATS }, { user: ARJUN, ...STATS, completed: 0, onTimeRate: null }], totals: STATS }],
     'GET /reports/task-list': [200, { tasks: [task(1, 'Sales report', 'on_time'), task(2, 'Fix printer', 'late'), task(3, 'Client list', 'overdue')] }],
   }
@@ -52,6 +59,33 @@ describe('Reports page', () => {
     expect(within(table).getByText('Priya Sharma').closest('tr')).toHaveTextContent('67%')
     expect(within(table).getByText('Arjun Rao').closest('tr')).toHaveTextContent('—')
     expect(lastPath(calls, '/reports/tasks')).toBe(`/reports/tasks?from=${startOfMonth(TODAY)}&to=${TODAY}`)
+  })
+
+  it('performance over time: this month against last month, and a table', async () => {
+    setup('manager', '/reports', REPORT)
+    expect(await screen.findByText('▲ Up 30 points from last month (50%)')).toBeInTheDocument()
+    expect(screen.getByText('80%')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Show table' }))
+    const table = screen.getByRole('table', { name: 'Performance over time' })
+    expect(within(table).getByText('November 2026').closest('tr')).toHaveTextContent('November 2026211050%')
+    expect(within(table).getByText('October 2026').closest('tr')).toHaveTextContent('—')
+  })
+
+  it('Daily / Weekly / Monthly / Yearly asks for that period, for the chosen person', async () => {
+    const { calls } = setup('manager', '/reports?userId=4', REPORT)
+    await screen.findByText('Performance over time')
+    expect(lastPath(calls, '/reports/trend')).toBe('/reports/trend?period=month&userId=4')
+    for (const [label, key] of [['Daily', 'day'], ['Weekly', 'week'], ['Yearly', 'year']]) {
+      await userEvent.click(screen.getByRole('button', { name: label }))
+      await waitFor(() => expect(lastPath(calls, '/reports/trend')).toBe(`/reports/trend?period=${key}&userId=4`))
+    }
+  })
+
+  it('clicking a column shows that period in the whole report', async () => {
+    const { calls } = setup('manager', '/reports', REPORT)
+    await userEvent.click(await screen.findByRole('button', { name: 'November 2026: 2 on time, 1 late, 1 overdue, 0 not due yet. Finished on time: 50%' }))
+    await waitFor(() => expect(lastPath(calls, '/reports/task-list')).toBe('/reports/task-list?from=2026-11-01&to=2026-11-30'))
+    expect(lastPath(calls, '/reports/tasks')).toBe('/reports/tasks?from=2026-11-01&to=2026-11-30')
   })
 
   it('result tabs filter the task list with counts', async () => {

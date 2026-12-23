@@ -9,7 +9,8 @@ import { startOfMonth, todayIST } from '../lib/dates'
 import { formatDateTime } from '../lib/format'
 import { cx } from '../lib/styles'
 import { useApi } from '../lib/useApi'
-import type { PersonRef, Task, TaskResult, TaskStats, User } from '../types'
+import type { PersonRef, Task, TaskResult, TaskStats, TrendPeriod, User } from '../types'
+import PerformanceTrend from './PerformanceTrend'
 import { PriorityBadge } from './tasks/TaskBadges'
 import { Avatar } from './users/UserBits'
 
@@ -34,6 +35,7 @@ export default function ReportsPage() {
   const from = params.get('from') || startOfMonth(today)
   const to = params.get('to') || today
   const userId = params.get('userId') || ''
+  const period = (['day', 'week', 'month', 'year'] as const).find((p) => p === params.get('period')) ?? 'month' as TrendPeriod
   const [result, setResult] = useState<TaskResult | 'all'>('all')
 
   function update(changes: Record<string, string | null>) {
@@ -82,6 +84,9 @@ export default function ReportsPage() {
           </SelectField>
         )}
       </div>
+
+      <PerformanceTrend period={period} userId={userId} from={from} to={to}
+        onPeriod={(p) => update({ period: p })} onPick={(f, t) => update({ from: f, to: t })} />
 
       {(perf.error || list.error) && <div className="mb-4"><Alert>{perf.error || list.error}</Alert></div>}
 

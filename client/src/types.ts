@@ -163,4 +163,8 @@ export interface TaskStats {
   openNow: number
   overdueNow: number
 }
+// How tasks due in one day / week / month / year turned out. score = % finished on time (null = no results yet)
+export type TrendPeriod = 'day' | 'week' | 'month' | 'year'
+export interface TrendRow { from: string; to: string; total: number; onTime: number; late: number; overdue: number; open: number; score: number | null }
+
 export type TaskResult = 'on_time' | 'late' | 'overdue' | 'open'
