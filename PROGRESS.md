@@ -373,10 +373,10 @@ Responsive rules: stat tiles 2 → 4 columns, tables become stacked cards below 
 - API: `/api/roles` (GET admin + managers; POST / PATCH / DELETE admin). Users: `jobRoleId` in create / update, `?jobRoleId=` filter. Changing a role changes everyone who has it; a role in use can't be deleted.
 - Managers may only give roles that do tasks. The migration turns existing job titles into roles.
 - Tests: backend 386 (new `roles.test.js`, 35 checks), frontend 146.
-- Still to do: README + user guide (they still describe Manager/Employee, Job title and the tick box).
+- README, user guide and installation guide updated (2026-12-23).
 
 ## Performance over time (2026-12-23, branch `performance-analysis`, merged to main)
 - Reports page → **Daily / Weekly / Monthly / Yearly** chart (last 14 days, 12 weeks, 12 months, 5 years) of tasks by due date: on time, late, overdue, not due yet. Shows the current period's on-time % against the one before. Click a column → the whole report shows that period; "Show table" gives the numbers.
 - API: `GET /api/reports/trend?period=day|week|month|year&userId=` (same people as the other reports). Page: `client/src/pages/PerformanceTrend.tsx`.
 - This % counts overdue tasks too; the "On-time rate" tile counts completed tasks only, so the two can differ.
-- Tests: backend 400, frontend 149. Still to do: add it to the README + user guide.
+- Tests: backend 400, frontend 149.

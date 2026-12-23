@@ -137,7 +137,7 @@ To restore a backup (only if needed): MySQL Workbench → *Server → Data Impor
 
 1. Log in with the admin email and the temporary password.
 2. Click the **key icon** next to your name → **change the password**.
-3. **Users** page → add the **managers** first, from the top down, then the **employees** (choose who each reports to; managers can report to other managers). For a Team Lead, turn off *Can manage people*. Check the tree on the **Organisation** tab.
+3. **Users** page → click **Roles** and add the client's own role names, then add people from the top down with their role and who they report to. Check the tree on the **Organisation** tab.
    Use *Generate* for a starting password and give it to each person **in person**; they change it with the key icon.
 4. Create a test task, check the bell notification arrives, then delete the test task.
 
@@ -155,7 +155,7 @@ To restore a backup (only if needed): MySQL Workbench → *Server → Data Impor
 
 ## What to show each role (5-minute demo)
 
-- **Admin:** Users (add, edit, reset password, deactivate with task hand-over), approve or decline people managers add, the Organisation tree and *Can manage people*, all tasks, Reports + Excel downloads, the "No tasks" tab.
+- **Admin:** Users (add, edit, reset password, deactivate with task hand-over), approve or decline people managers add, the Organisation tree, their own role names, all tasks, Reports with performance per day, week, month and year + Excel downloads, the "No tasks" tab.
 - **Manager:** create and assign tasks to their team, pass on tasks they are given, add team members (the admin approves), the bell, My Team → "No tasks" (and the hourly alerts), team reports.
 - **Employee:** My tasks → Start → Complete, the bell, their own report. Log out at the end of the day (or just close the browser — they're logged out after 10 minutes).
 

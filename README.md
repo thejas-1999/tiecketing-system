@@ -49,11 +49,12 @@ It is free to run, needs no cloud, and the data never leaves the office: one PC 
 | **"No tasks" view** | Shows who is free, for how long, and how much of that time they were logged in, with one click to **Give a task**. |
 | **Idle alerts** | If an employee is logged in for more than 2 hours with no task, their manager is alerted every hour. Only logged-in time counts. |
 | **Levels of managers** | Managers can report to other managers, with any number of levels (e.g. Operations Head → Manager → Team Lead → Employee). Each sees and assigns to everyone below them, and an **Organisation** tab shows the tree. |
-| **Team Leads** | A **Can manage people** switch per manager: turned off, they handle tasks but can't add, edit or deactivate people or reset passwords. |
+| **Your own role names** | The admin names the roles (System Head, Team Lead, Accountant…) and picks what each may do: *does tasks*, *leads a team*, or *leads a team and manages people*. Renaming or changing a role applies to everyone who has it. |
 | **Passing tasks on** | A manager can pass a task they were given to anyone below them, move it, or take it back. The next manager can pass it on again; every step is shown, and the assigner stays informed. |
 | **User management** | Add people, reset passwords and deactivate safely: a warning lists open tasks and offers to **move them to someone else** first. |
 | **Admin approval** | Employees a manager adds wait for the admin's approval before they can log in. The admin approves or declines from the People page. |
 | **Dashboards** | Separate views for admin, manager and employee: open, overdue, due today, completed, who's online and workload. |
+| **Performance over time** | A daily, weekly, monthly or yearly chart of tasks on time, late, overdue and not due yet, compared with the period before. Click a column to see that period in the whole report. |
 | **Reports** | On-time rate, average time to finish and per-person performance for any date range. |
 | **Excel export** | CSV downloads (with a UTF-8 BOM, protected against formula injection) for performance and the task list. |
 | **Responsive** | Tables on desktop, cards on phones. Works on any device on the office Wi-Fi. |
@@ -87,11 +88,11 @@ It is free to run, needs no cloud, and the data never leaves the office: one PC 
   </tr>
   <tr>
     <td><img src="docs/guide/img/40-adm-tree.png" alt="Organisation tree"><br><sub><b>Organisation:</b> managers under managers, any number of levels</sub></td>
-    <td><img src="docs/guide/img/41-adm-team-lead.png" alt="Team Lead settings"><br><sub><b>Team Lead:</b> reports to a manager, "Can manage people" off</sub></td>
+    <td><img src="docs/guide/img/42-adm-roles.png" alt="Roles"><br><sub><b>Roles:</b> your own names, each with what it can do</sub></td>
   </tr>
   <tr>
     <td><img src="docs/guide/img/30-adm-dashboard.png" alt="Admin dashboard"><br><sub><b>Admin dashboard:</b> the whole office, with requests waiting for approval</sub></td>
-    <td><img src="docs/guide/img/21-mgr-reports.png" alt="Reports"><br><sub><b>Reports:</b> on-time rate, per-person performance, CSV</sub></td>
+    <td><img src="docs/guide/img/21-mgr-reports.png" alt="Reports"><br><sub><b>Reports:</b> performance over time, on-time rate, per person, CSV</sub></td>
   </tr>
 </table>
 
@@ -101,6 +102,16 @@ It is free to run, needs no cloud, and the data never leaves the office: one PC 
 </p>
 
 ## Roles
+
+The admin makes the role names in **Users → Roles**. Each role has one of three kinds of access:
+
+| Access | What they can do | For example |
+|---|---|---|
+| **Does tasks** | Get tasks, start and complete them | Developer, Accountant |
+| **Leads a team** | Also give tasks to the people below them and see their reports | Team Lead |
+| **Leads a team and manages people** | Also add, edit and deactivate people, and reset passwords | System Head, Manager |
+
+In the table below, *employee* means a role that does tasks and *manager* a role that leads a team.
 
 | | Employee | Manager | Admin |
 |---|:---:|:---:|:---:|
@@ -112,12 +123,13 @@ It is free to run, needs no cloud, and the data never leaves the office: one PC 
 | Add people | — | own team, after admin approval * | everyone |
 | Approve or decline people managers add | — | — | ✔ |
 | Edit people, reset passwords, deactivate | — | everyone below them * | everyone |
-| Change emails, roles, reporting lines, "Can manage people" | — | — | ✔ |
+| Give someone a role | — | roles that do tasks, for employees below them * | any role |
+| Make, rename and delete roles; change emails and reporting lines | — | — | ✔ |
 | Reports | own | own + everyone below them | everyone |
 | "No tasks" view | — | everyone below them | managers & employees |
-| Idle alerts | — | employees reporting directly to them | employees without a manager |
+| Idle alerts | — | employees reporting directly to them | employees reporting directly to the admin |
 
-\* Not for managers whose **Can manage people** is off (e.g. Team Leads).
+\* Only with the access **Leads a team and manages people**.
 
 ## Tech stack
 
@@ -173,15 +185,15 @@ The full guide covers the firewall rule, start-up with Task Scheduler, backups, 
 ## Tests
 
 ```bash
-# Backend: 351 checks across 13 suites (the server must be running: npm run dev)
+# Backend: 400 checks across 14 suites (the server must be running: npm run dev)
 cd server && npm run test:api
 
-# Frontend: 142 tests, no server needed
+# Frontend: 149 tests, no server needed
 cd client && npm test
 cd client && npx oxlint src && npm run build
 ```
 
-The backend suites cover users, tasks, notifications, admin approval, passing tasks on, the manager hierarchy, deactivation, edge cases (concurrency, limits, rate limiting), dashboards, availability, idle alerts, the admin's own account and serving the website.
+The backend suites cover users, tasks, notifications, admin approval, passing tasks on, the manager hierarchy, custom roles, deactivation, edge cases (concurrency, limits, rate limiting), dashboards, reports, availability, idle alerts, the admin's own account and serving the website.
 They create and delete their own `@test.local` users, so **don't run them on a live office database.**
 
 ## Project structure
@@ -191,10 +203,10 @@ ticketing/
 ├── server/                    Express API + serves the built website
 │   ├── prisma/                schema.prisma, migrations, seed.js
 │   ├── src/
-│   │   ├── controllers/       auth, users, tasks, notifications, dashboard, reports, availability
+│   │   ├── controllers/       auth, users, roles, tasks, notifications, dashboard, reports, availability
 │   │   ├── routes/            one router per area, role checks
 │   │   ├── jobs/              overdue checker, idle checker, session closer, cleanup (node-cron)
-│   │   ├── lib/               hierarchy (who is below whom), visibility rules, login-time maths, CSV, IST dates, validation, web app serving
+│   │   ├── lib/               hierarchy (who is below whom), job roles, visibility rules, login-time maths, CSV, IST dates, validation, web app serving
 │   │   ├── middleware/        auth, requireRole, login rate limiter
 │   │   └── server.js
 │   ├── scripts/               reset-admin-password.js
@@ -237,7 +249,7 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 
 | Document | For |
 |---|---|
-| [User Guide (PDF)](docs/MIT-Office-Tasks-User-Guide.pdf) | Employees, managers and the admin: every screen, plus the admin's duties and responsibilities (29 pages, with screenshots) |
+| [User Guide (PDF)](docs/MIT-Office-Tasks-User-Guide.pdf) | Employees, managers and the admin: every screen, plus the admin's duties and responsibilities (31 pages, with screenshots) |
 | [Installation Guide (PDF)](docs/MIT-Office-Tasks-Installation-Guide.pdf) | Installing on the office server PC, step by step |
 | [HANDOVER.md](HANDOVER.md) | Handing the project over to a client, with a checklist |
 | [DEPLOY.md](DEPLOY.md) | Putting it online for free (Render + TiDB Cloud) |
