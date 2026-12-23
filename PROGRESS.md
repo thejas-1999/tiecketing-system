@@ -361,4 +361,4 @@ Responsive rules: stat tiles 2 → 4 columns, tables become stacked cards below 
 - **Admin approval**: employees a manager adds are saved as waiting (isApproved=false, can't log in). Admin approves/declines (POST /users/:id/approve | /reject), managers are notified. People page has a "Waiting for approval" tab + banner; dashboard shows the count.
 - **Passing tasks on**: POST /tasks/:id/delegate. A manager passes a task they were given (e.g. by the admin) to a team member, moves it or takes it back. Task.delegatedById; the admin stays the assigner; admin + manager are told on completion.
 - Migration 20261223090000_approval_and_delegation. Tests: backend 305 checks (new approval + delegation suites), frontend 134.
-- Not yet pushed to GitHub / the live site. User Guide PDF still shows attendance (needs regenerating).
+- Pushed (e5f4ecb) and deployed to the live site. User Guide PDF regenerated (27 pages): attendance removed, new B8 (passing on tasks), approval in B6 and D2; screenshots retaken.

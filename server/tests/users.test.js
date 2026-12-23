@@ -99,6 +99,7 @@ const login = async (email, password) => (await call('POST', '/auth/login', null
     console.error('CRASH', err);
   } finally {
     // Clean up all test users (their sessions are deleted by cascade)
+    await prisma.notification.deleteMany({ where: { type: 'user_approval', message: { contains: 'Test Manager A asked to add' } } }); // the copy the real admin got
     const del = await prisma.user.deleteMany({ where: { email: { endsWith: '@test.local' } } });
     console.log(`\n${pass} passed, ${fail} failed. Cleaned up ${del.count} test users.`);
     await prisma.$disconnect();
