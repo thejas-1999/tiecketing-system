@@ -357,7 +357,7 @@ Responsive rules: stat tiles 2 → 4 columns, tables become stacked cards below 
 - Migration 20261223090000_approval_and_delegation. Tests: backend 305 checks (new approval + delegation suites), frontend 134.
 - Pushed (e5f4ecb) and deployed to the live site. User Guide PDF regenerated (27 pages): attendance removed, new B8 (passing on tasks), approval in B6 and D2; screenshots retaken.
 
-## Manager hierarchy (2026-12-23, branch `manager-hierarchy`, not merged or deployed yet)
+## Manager hierarchy (2026-12-23, merged to main and live)
 - Any number of levels: Admin → Senior Manager → Manager → Team Lead → Employee. One direct boss each (`reports_to`); level names are just job titles, everyone with people below them has the manager role.
 - `server/src/lib/hierarchy.js` works out "everyone below"; used by visibility, assigning, users, availability, dashboard and reports. Loops are blocked.
 - **Can manage people** switch (admin sets it, managers only): off = Team Lead who handles tasks but can't add/edit/deactivate people or reset passwords.
@@ -365,4 +365,3 @@ Responsive rules: stat tiles 2 → 4 columns, tables become stacked cards below 
 - Frontend: Users → **Organisation** tab (tree), "Reports to" for managers, the switch in the form, the chain ("Ravi → Anu → Priya") on tasks.
 - Tests: backend 351 (new `hierarchy.test.js`, 46 checks), frontend 142. Checked in a real browser.
 - README, HANDOVER.md and both guide PDFs updated (User Guide 29 pages, all screenshots retaken; new sample office with 4 levels in `demo.js`).
-- Still to do: merge to main (this deploys to the live site and runs the migration there).
