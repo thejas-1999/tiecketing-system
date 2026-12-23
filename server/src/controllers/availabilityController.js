@@ -9,9 +9,13 @@ const { computeAvailability, MAX_LOOKBACK_DAYS } = require('../lib/availability'
 //   ?free=true → only the people without unfinished tasks
 exports.availability = async (req, res) => {
   const isAdmin = req.user.role === 'admin';
-  const { role, managerId } = req.query;
+  const { role, jobRoleId, managerId } = req.query;
   if (role && !['manager', 'employee'].includes(role)) throw httpError(400, 'Invalid role filter');
   const where = { isActive: true, role: role || { in: ['manager', 'employee'] } };
+  if (jobRoleId) {
+    where.jobRoleId = Number(jobRoleId);
+    if (!Number.isInteger(where.jobRoleId) || where.jobRoleId <= 0) throw httpError(400, 'Invalid jobRoleId');
+  }
 
   if (isAdmin) {
     if (managerId) {

@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Modal } from '../../components/Modal'
 import { Alert, Button, PageLoader, SelectField } from '../../components/ui'
 import { api, ApiError, errorMessage } from '../../lib/api'
-import { ROLE_LABEL } from '../../lib/format'
 import { useToast } from '../../lib/toast'
 import { useApi } from '../../lib/useApi'
 import type { DeactivationCheck, User } from '../../types'
@@ -105,7 +104,7 @@ export default function DeactivateModal({ user, onClose, onDone }: {
                       <SelectField id="move-to" aria-label="Move tasks to" className="mt-2" value={target} onChange={(e) => setMoveTo(e.target.value)}>
                         {c.reassignOptions.map((p) => (
                           <option key={p.id} value={p.id}>
-                            {p.name}{p.position ? ` — ${p.position}` : ''}{p.role && p.role !== 'employee' ? ` (${ROLE_LABEL[p.role]})` : ''}
+                            {p.name}{p.position ? ` — ${p.position}` : ''}
                           </option>
                         ))}
                       </SelectField>

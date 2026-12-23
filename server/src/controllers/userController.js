@@ -4,6 +4,7 @@ const httpError = require('../lib/httpError');
 const { assertAssignable, assignableWhere } = require('../lib/assignable');
 const { notify, adminIds, formatIST } = require('../lib/notify');
 const validate = require('../lib/validate');
+const { findJobRole, userFields } = require('../lib/jobRoles');
 const { idsBelow, teamIds } = require('../lib/hierarchy');
 
 // Tasks still to do (not completed)
@@ -60,7 +61,8 @@ const userSelect = {
   name: true,
   email: true,
   role: true,
-  position: true,
+  position: true, // the name of their role
+  jobRoleId: true,
   isActive: true,
   isApproved: true, // false = added by a manager, waiting for the admin
   canManagePeople: true, // managers only: may add / edit / deactivate people
@@ -108,6 +110,27 @@ function parseSwitch(value) {
   return value;
 }
 
+// jobRoleId in the body → fill in the fields it stands for, so all the checks below apply to them.
+// Managers may only hand out roles that just do tasks.
+async function applyJobRole(req) {
+  const { body } = req;
+  if (!body || body.jobRoleId === undefined) return null;
+  if (['position', 'role', 'canManagePeople'].some((key) => key in body)) {
+    throw httpError(400, 'Send either jobRoleId or position / role / canManagePeople, not both');
+  }
+  const jobRole = await findJobRole(body.jobRoleId);
+  if (req.user.role === 'manager' && jobRole.access !== 'staff') {
+    throw httpError(403, 'Only the admin can give someone a role that leads a team');
+  }
+  const { position, role, canManagePeople } = userFields(jobRole);
+  body.position = position;
+  if (req.user.role === 'admin') {
+    body.role = role;
+    if (role === 'manager') body.canManagePeople = canManagePeople;
+  }
+  return jobRole;
+}
+
 // Everyone can only report to an ACTIVE MANAGER
 async function assertActiveManager(id) {
   const manager = await prisma.user.findUnique({ where: { id } });
@@ -130,10 +153,10 @@ async function assertEmailFree(email, exceptUserId) {
 
 // ---------- GET /api/users ----------
 // Admin: everyone. Manager: everyone below them, at every level.
-// Optional filters: ?role=employee  ?active=true|false  ?pending=true  ?search=text  ?managerId=5 (admin)
+// Optional filters: ?role=employee  ?jobRoleId=3  ?active=true|false  ?pending=true  ?search=text  ?managerId=5 (admin)
 // (active=false = deactivated people; people waiting for approval only appear with pending=true or no filter)
 exports.list = async (req, res) => {
-  const { role, active, pending, search, managerId } = req.query;
+  const { role, jobRoleId, active, pending, search, managerId } = req.query;
   const where = {};
 
   if (req.user.role === 'manager') where.id = { in: await teamIds(req.user) };
@@ -143,6 +166,7 @@ exports.list = async (req, res) => {
     if (!ROLES.includes(role)) throw httpError(400, 'Invalid role filter');
     where.role = role;
   }
+  if (jobRoleId) where.jobRoleId = parseId(jobRoleId, 'jobRoleId');
   if (active === 'true') where.isActive = true;
   if (active === 'false') Object.assign(where, { isActive: false, isApproved: true });
   if (pending === 'true') where.isApproved = false;
@@ -167,9 +191,11 @@ exports.getOne = async (req, res) => {
 };
 
 // ---------- POST /api/users ----------
-// Body: { name, email, password, position?, role?, reportsToId?, canManagePeople? }
+// Body: { name, email, password, jobRoleId, reportsToId? }
+// (or, without a named role: position?, role?, canManagePeople?)
 exports.create = async (req, res) => {
   assertManagesPeople(req);
+  const jobRole = await applyJobRole(req);
   const name = validate.text(req.body.name, 'name', { required: true });
   const email = parseEmail(req.body.email);
   const password = validate.password(req.body.password);
@@ -212,6 +238,7 @@ exports.create = async (req, res) => {
         position,
         reportsToId,
         canManagePeople,
+        jobRoleId: jobRole?.id ?? null,
         createdById: req.user.id,
         ...(byManager && { isApproved: false, isActive: false }),
       },
@@ -273,8 +300,8 @@ async function findPendingUser(rawId) {
 }
 
 // ---------- PATCH /api/users/:id ----------
-// Admin may change: name, email, position, role, reportsToId, canManagePeople, isActive
-// Manager may change (people below them): name, position, isActive
+// Admin may change: name, email, jobRoleId (or position + role + canManagePeople), position, role, reportsToId, canManagePeople, isActive
+// Manager may change (people below them): name, isActive, and jobRoleId for employees (to another role that only does tasks)
 // When deactivating someone with open tasks, also send ONE of:
 //   reassignTasksTo: <userId>  → move their open tasks to that person, then deactivate
 //   keepTasks: true            → deactivate anyway, tasks stay with them
@@ -283,11 +310,14 @@ exports.update = async (req, res) => {
   const body = req.body || {};
   const isAdmin = req.user.role === 'admin';
   if (target.id !== req.user.id) assertManagesPeople(req);
+  if (body.jobRoleId !== undefined && target.role === 'admin') throw httpError(400, "The admin's role can't be changed");
+  if (body.jobRoleId !== undefined && !isAdmin && target.role !== 'employee') throw httpError(403, 'Only the admin can change the role of someone who leads a team');
+  const jobRole = await applyJobRole(req);
 
   // 1. Only allowed fields
   const allowed = isAdmin
-    ? ['name', 'email', 'position', 'role', 'reportsToId', 'canManagePeople', 'isActive', 'reassignTasksTo', 'keepTasks']
-    : ['name', 'position', 'isActive', 'reassignTasksTo', 'keepTasks'];
+    ? ['name', 'email', 'jobRoleId', 'position', 'role', 'reportsToId', 'canManagePeople', 'isActive', 'reassignTasksTo', 'keepTasks']
+    : ['name', 'jobRoleId', 'position', 'isActive', 'reassignTasksTo', 'keepTasks'];
   const notAllowed = Object.keys(body).filter((key) => !allowed.includes(key));
   if (notAllowed.length) {
     throw httpError(400, `You can't change: ${notAllowed.join(', ')}`);
@@ -301,7 +331,7 @@ exports.update = async (req, res) => {
   if (target.id === req.user.id && 'isActive' in body) {
     throw httpError(400, "You can't deactivate your own account");
   }
-  if (!target.isApproved && ('isActive' in body || 'role' in body)) {
+  if (!target.isApproved && ('isActive' in body || ('role' in body && body.role !== target.role))) {
     throw httpError(400, `${target.name} is waiting for the admin's approval. Approve or decline the request first.`);
   }
 
@@ -313,6 +343,9 @@ exports.update = async (req, res) => {
     await assertEmailFree(data.email, target.id);
   }
   if ('position' in body) data.position = validate.text(body.position, 'position');
+  // A title or permission set by hand no longer matches the named role
+  if (jobRole) data.jobRoleId = jobRole.id;
+  else if ('position' in body || 'role' in body || 'canManagePeople' in body) data.jobRoleId = null;
   if ('isActive' in body) {
     if (typeof body.isActive !== 'boolean') throw httpError(400, 'isActive must be true or false');
     data.isActive = body.isActive;

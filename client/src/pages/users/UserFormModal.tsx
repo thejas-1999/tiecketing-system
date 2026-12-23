@@ -5,27 +5,26 @@ import { Modal } from '../../components/Modal'
 import { Alert, Button, Field, SelectField } from '../../components/ui'
 import { api, errorMessage } from '../../lib/api'
 import { useToast } from '../../lib/toast'
-import { checkEmail, checkPassword, idsBelow, LIMITS, userActions } from '../../lib/userRules'
-import type { User } from '../../types'
+import { ACCESS_INFO, checkEmail, checkPassword, idsBelow, LIMITS, userActions } from '../../lib/userRules'
+import type { JobRole, User } from '../../types'
 import { PasswordField } from './UserBits'
 
 interface FormState {
   name: string
   email: string
   password: string
-  position: string
-  role: 'manager' | 'employee'
-  reportsToId: string // '' = no manager
-  canManagePeople: boolean // managers only
+  jobRoleId: string // '' = not chosen
+  reportsToId: string // '' = directly under the admin
 }
 type Errors = Partial<Record<keyof FormState, string>>
 
 // Add a person, or edit one (pass `user`). Render only while open so it starts fresh.
 // `managers` = active managers, for the "Reports to" dropdown (admin only).
-export default function UserFormModal({ me, user, managers, onClose, onSaved }: {
+export default function UserFormModal({ me, user, managers, roles, onClose, onSaved }: {
   me: User
   user?: User
   managers: User[]
+  roles: JobRole[]
   onClose: () => void
   onSaved: () => void
 }) {
@@ -35,17 +34,18 @@ export default function UserFormModal({ me, user, managers, onClose, onSaved }: 
   const isAdmin = me.role === 'admin'
   // Admin: everything (except on the admin account itself). Manager: name + position on edit.
   const can = editing ? userActions(me, user) : null
-  const adminFields = editing ? can!.editRoleManager : isAdmin // role + "reports to"
+  const adminFields = editing ? can!.editRoleManager : isAdmin // any role + "reports to"
+  // Managers may only give roles that do tasks, and not change people who lead a team
+  const canPickRole = adminFields || (!isAdmin && (!editing || user.role === 'employee'))
+  const roleOptions = isAdmin ? roles : roles.filter((r) => r.access === 'staff')
   const canEditEmail = editing ? can!.editEmail : true
 
   const original: FormState = {
     name: user?.name ?? '',
     email: user?.email ?? '',
     password: '',
-    position: user?.position ?? '',
-    role: user?.role === 'manager' ? 'manager' : 'employee',
+    jobRoleId: user?.jobRoleId ? String(user.jobRoleId) : '',
     reportsToId: user?.reportsToId ? String(user.reportsToId) : '',
-    canManagePeople: user?.canManagePeople !== false,
   }
   const [form, setForm] = useState<FormState>(original)
   const [errors, setErrors] = useState<Errors>({})
@@ -71,7 +71,7 @@ export default function UserFormModal({ me, user, managers, onClose, onSaved }: 
     else if (form.name.trim().length > LIMITS.name) e.name = `At most ${LIMITS.name} characters`
     if (canEditEmail) e.email = checkEmail(form.email)
     if (!editing) e.password = checkPassword(form.password)
-    if (form.position.trim().length > LIMITS.position) e.position = `At most ${LIMITS.position} characters`
+    if (!editing && !form.jobRoleId) e.jobRoleId = 'Choose a role'
     return Object.fromEntries(Object.entries(e).filter(([, v]) => v)) as Errors
   }
 
@@ -85,27 +85,22 @@ export default function UserFormModal({ me, user, managers, onClose, onSaved }: 
     const values = {
       name: form.name.trim(),
       email: form.email.trim().toLowerCase(),
-      position: form.position.trim() || null,
-      role: form.role,
       reportsToId: form.reportsToId ? Number(form.reportsToId) : null,
     }
 
     let body: Record<string, unknown>
     if (!editing) {
-      body = { name: values.name, email: values.email, password: form.password, position: values.position }
-      if (isAdmin) Object.assign(body, { role: values.role, reportsToId: values.reportsToId })
-      if (isAdmin && values.role === 'manager') body.canManagePeople = form.canManagePeople
+      body = { name: values.name, email: values.email, password: form.password, jobRoleId: Number(form.jobRoleId) }
+      if (isAdmin) body.reportsToId = values.reportsToId
     } else {
       // Only what changed — and only fields this person may change
       body = {}
       if (values.name !== original.name) body.name = values.name
-      if ((values.position ?? '') !== original.position) body.position = values.position
+      if (canPickRole && form.jobRoleId && form.jobRoleId !== original.jobRoleId) body.jobRoleId = Number(form.jobRoleId)
       if (canEditEmail && values.email !== original.email.toLowerCase()) body.email = values.email
       if (adminFields) {
-        if (values.role !== original.role) body.role = values.role
         const oldManager = original.reportsToId ? Number(original.reportsToId) : null
         if (values.reportsToId !== oldManager) body.reportsToId = values.reportsToId
-        if (values.role === 'manager' && form.canManagePeople !== original.canManagePeople) body.canManagePeople = form.canManagePeople
       }
       if (Object.keys(body).length === 0) {
         toast.show('No changes to save', 'info')
@@ -133,6 +128,7 @@ export default function UserFormModal({ me, user, managers, onClose, onSaved }: 
     }
   }
 
+  const chosen = roles.find((r) => String(r.id) === form.jobRoleId)
   const title = editing ? `Edit ${user.name}` : me.role === 'manager' ? 'Add a team member' : 'Add a person'
 
   return (
@@ -149,12 +145,8 @@ export default function UserFormModal({ me, user, managers, onClose, onSaved }: 
     >
       <form id="user-form" onSubmit={onSubmit} className="space-y-4" noValidate>
         {serverError && <Alert>{serverError}</Alert>}
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field id="user-name" label="Full name" value={form.name} maxLength={LIMITS.name} autoComplete="off"
-            onChange={(e) => set('name', e.target.value)} error={errors.name} placeholder="e.g. Priya Sharma" />
-          <Field id="user-position" label="Job title (optional)" value={form.position} maxLength={LIMITS.position}
-            onChange={(e) => set('position', e.target.value)} error={errors.position} placeholder="e.g. Accountant" />
-        </div>
+        <Field id="user-name" label="Full name" value={form.name} maxLength={LIMITS.name} autoComplete="off"
+          onChange={(e) => set('name', e.target.value)} error={errors.name} placeholder="e.g. Priya Sharma" />
         <Field
           id="user-email" label="Email (used to log in)" type="email" value={form.email} autoComplete="off"
           disabled={!canEditEmail} onChange={(e) => set('email', e.target.value)} error={errors.email}
@@ -168,40 +160,28 @@ export default function UserFormModal({ me, user, managers, onClose, onSaved }: 
           />
         )}
 
-        {adminFields && (
+        {canPickRole && (
           <div className="grid gap-4 sm:grid-cols-2">
-            <SelectField id="user-role" label="Role" value={form.role} onChange={(e) => set('role', e.target.value as FormState['role'])}>
-              <option value="employee">Employee</option>
-              <option value="manager">Manager</option>
-            </SelectField>
-            <SelectField id="user-manager" label="Reports to" value={form.reportsToId} onChange={(e) => set('reportsToId', e.target.value)}>
-              <option value="">No manager (admin looks after them)</option>
-              {managerOptions.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-            </SelectField>
+            <div>
+              <SelectField id="user-role" label="Role" value={form.jobRoleId} error={errors.jobRoleId} onChange={(e) => set('jobRoleId', e.target.value)}>
+                <option value="">Choose a role…</option>
+                {roleOptions.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+              </SelectField>
+              {chosen && isAdmin && <p className="mt-1 text-xs text-slate-500">{ACCESS_INFO[chosen.access].label}</p>}
+            </div>
+            {adminFields && (
+              <SelectField id="user-manager" label="Reports to" value={form.reportsToId} onChange={(e) => set('reportsToId', e.target.value)}>
+                <option value="">Admin</option>
+                {managerOptions.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+              </SelectField>
+            )}
           </div>
         )}
-        {adminFields && form.role === 'manager' && (
-          <label className="flex cursor-pointer items-start gap-3 rounded-lg p-3 ring-1 ring-inset ring-slate-200">
-            <input
-              type="checkbox" className="mt-0.5 size-4 accent-indigo-600" checked={form.canManagePeople}
-              onChange={(e) => set('canManagePeople', e.target.checked)}
-            />
-            <span className="text-sm">
-              <span className="font-medium text-slate-900">Can manage people</span>
-              <span className="mt-0.5 block text-xs text-slate-500">
-                Add people to their team, edit or deactivate them, and reset passwords. Turn it off for a Team Lead who only gives out tasks.
-              </span>
-            </span>
-          </label>
-        )}
-        {adminFields && editing && user.role === 'employee' && form.role === 'manager' && (
-          <Alert tone="amber">{user.name} will become a manager, so other people can report to them. Their existing tasks stay with them.</Alert>
-        )}
-        {adminFields && editing && user.role === 'manager' && form.role === 'employee' && (
-          <Alert tone="amber">A manager can only become an employee once their team has been moved to another manager.</Alert>
+        {adminFields && editing && user.role === 'manager' && chosen?.access === 'staff' && (
+          <Alert tone="amber">This role doesn't lead a team. Anyone reporting to {user.name} must be moved to someone else first.</Alert>
         )}
         {!isAdmin && !editing && (
-          <p className="text-xs text-slate-500">They'll join your team as an employee.</p>
+          <p className="text-xs text-slate-500">They'll join your team once the admin approves.</p>
         )}
       </form>
     </Modal>

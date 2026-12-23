@@ -41,9 +41,9 @@ function Branch({ node, me, onOpen }: { node: TreeNode; me: User; onOpen: (id: n
       <Avatar user={user} />
       <span className="min-w-0">
         <span className="block font-medium text-slate-900">{user.name}{self && <span className="font-normal text-slate-500"> (you)</span>}</span>
-        <span className="block text-xs text-slate-500">{user.position || '—'}{below > 0 && ` · ${below} below`}</span>
+        {below > 0 && <span className="block text-xs text-slate-500">{below} below</span>}
       </span>
-      <RoleBadge role={user.role} />
+      <RoleBadge user={user} />
     </>
   )
   return (

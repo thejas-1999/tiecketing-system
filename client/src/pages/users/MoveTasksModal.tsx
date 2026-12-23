@@ -3,7 +3,6 @@ import { Modal } from '../../components/Modal'
 import { Alert, Button, EmptyState, PageLoader, SelectField } from '../../components/ui'
 import { CheckIcon } from '../../components/icons'
 import { api, errorMessage } from '../../lib/api'
-import { ROLE_LABEL } from '../../lib/format'
 import { useToast } from '../../lib/toast'
 import { useApi } from '../../lib/useApi'
 import type { DeactivationCheck, User } from '../../types'
@@ -94,7 +93,7 @@ export default function MoveTasksModal({ user, onClose, onDone }: {
             <SelectField id="move-target" label="Give them to" value={target} onChange={(e) => setMoveTo(e.target.value)}>
               {c.reassignOptions.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.name}{p.position ? ` — ${p.position}` : ''}{p.role && p.role !== 'employee' ? ` (${ROLE_LABEL[p.role]})` : ''}
+                  {p.name}{p.position ? ` — ${p.position}` : ''}
                 </option>
               ))}
             </SelectField>

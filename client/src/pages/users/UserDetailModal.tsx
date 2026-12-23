@@ -4,7 +4,7 @@ import { Modal } from '../../components/Modal'
 import { Button } from '../../components/ui'
 import { formatDate } from '../../lib/format'
 import { useApi } from '../../lib/useApi'
-import { userActions } from '../../lib/userRules'
+import { ACCESS_INFO, userActions } from '../../lib/userRules'
 import type { Task, User } from '../../types'
 import { ActiveBadge, Avatar, RoleBadge } from './UserBits'
 
@@ -55,7 +55,7 @@ export default function UserDetailModal({ me, user, onClose, onAction }: {
         <div className="min-w-0">
           <p className="truncate text-sm text-slate-600">{user.email}</p>
           <div className="mt-1 flex flex-wrap gap-1.5">
-            <RoleBadge role={user.role} />
+            <RoleBadge user={user} />
             <ActiveBadge active={user.isActive} pending={pending} />
             {self && <span className="text-xs text-slate-500">(you)</span>}
           </div>
@@ -63,9 +63,8 @@ export default function UserDetailModal({ me, user, onClose, onAction }: {
       </div>
 
       <dl className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Detail label="Job title">{user.position || '—'}</Detail>
-        {user.role !== 'admin' && <Detail label="Reports to">{user.reportsTo?.name ?? 'No manager (admin)'}</Detail>}
-        {user.role === 'manager' && <Detail label="Can manage people">{user.canManagePeople === false ? 'No, tasks only' : 'Yes'}</Detail>}
+        {user.role !== 'admin' && <Detail label="Reports to">{user.reportsTo?.name ?? 'Admin'}</Detail>}
+        {user.role !== 'admin' && <Detail label="Can do">{ACCESS_INFO[user.role === 'employee' ? 'staff' : user.canManagePeople === false ? 'lead' : 'head'].label}</Detail>}
         <Detail label="Added">{formatDate(user.createdAt)}</Detail>
         {user.role !== 'admin' && (
           <Detail label="Unfinished tasks">

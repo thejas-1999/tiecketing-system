@@ -27,8 +27,9 @@ export function Avatar({ user, size = 'md' }: { user: Pick<User, 'name' | 'role'
   )
 }
 
-export function RoleBadge({ role }: { role: Role }) {
-  return <Badge tone={role === 'admin' ? 'slate' : role === 'manager' ? 'indigo' : 'sky'}>{ROLE_LABEL[role]}</Badge>
+// The role's own name ("System Head"); the colour shows whether they lead a team
+export function RoleBadge({ user: { role, position } }: { user: { role: Role; position?: string | null } }) {
+  return <Badge tone={role === 'admin' ? 'slate' : role === 'manager' ? 'indigo' : 'sky'}>{role === 'admin' ? ROLE_LABEL.admin : position || ROLE_LABEL[role]}</Badge>
 }
 
 export function ActiveBadge({ active, pending = false }: { active: boolean; pending?: boolean }) {

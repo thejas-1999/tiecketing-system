@@ -35,18 +35,18 @@ An office task-ticketing web app, completely free to run. Two separate versions 
 - Node v25.8.1 (use LTS on the office server PC later)
 - Admin login (dev only): `admin@company.local` / `ChangeMe@123` — change before real use
 - API testing: REST Client extension, requests in `server/test.http`
-- Automated tests: `cd server` → `npm run test:api` (server must be running). 351 checks in `server/tests/`, test users end in `@test.local` and are deleted afterwards. **Run after every change.**
+- Automated tests: `cd server` → `npm run test:api` (server must be running). 386 checks in `server/tests/`, test users end in `@test.local` and are deleted afterwards. **Run after every change.**
 - Run API: `cd server` → `npm run dev` → http://localhost:5000/api/health
 - Run frontend: `cd client` → `npm run dev` → http://localhost:5173 (if 5173 is busy — e.g. another project — Vite picks 5174 and prints it)
-- Frontend tests: `cd client` → `npm test` (no server needed, API is faked). 142 tests
+- Frontend tests: `cd client` → `npm test` (no server needed, API is faked). 146 tests
 
-## Database (5 tables, in `server/prisma/schema.prisma`)
+## Database (6 tables, in `server/prisma/schema.prisma`)
 - `users` — name, email, password_hash, role (admin/manager/employee), position, is_active, is_approved, can_manage_people, idle_alerted_at, reports_to, created_by
 - `sessions` — user_id, login_at, logout_at, last_seen_at, logout_type (manual/auto)
 - `tasks` — title, description, priority, status, deadline, assigned_to, assigned_by, delegated_by, started_at, completed_at, overdue_notified
 - `task_handovers` — task_id, from_id, to_id: who passed a task on, step by step (current chain only)
 - `notifications` — recipient_id, task_id, type, message (up to 500 chars), is_read
-- Migrations: `init`, `notification_types_and_longer_messages` (added task_updated, task_unassigned), `employee_idle_alerts`, `approval_and_delegation`, `manager_hierarchy`
+- Migrations: `init`, `notification_types_and_longer_messages` (added task_updated, task_unassigned), `employee_idle_alerts`, `approval_and_delegation`, `manager_hierarchy`, `job_roles`
 
 ## Modules & status
 Build order: 7 → 1 → 2 → 3 → 5 → 4 → 6
@@ -365,3 +365,12 @@ Responsive rules: stat tiles 2 → 4 columns, tables become stacked cards below 
 - Frontend: Users → **Organisation** tab (tree), "Reports to" for managers, the switch in the form, the chain ("Ravi → Anu → Priya") on tasks.
 - Tests: backend 351 (new `hierarchy.test.js`, 46 checks), frontend 142. Checked in a real browser.
 - README, HANDOVER.md and both guide PDFs updated (User Guide 29 pages, all screenshots retaken; new sample office with 4 levels in `demo.js`).
+
+## Custom role names (2026-12-23, branch `custom-roles`, not merged or deployed yet)
+- The admin makes the role names (System Head, Accounts Head, DM…) in Users → **Roles**. Each has one of three kinds of access: *Does tasks* (staff) · *Leads a team* (lead) · *Leads a team and manages people* (head).
+- One **Role** field replaces Role + Job title + the "Can manage people" tick box. Every row on the Users page has an **Edit** button; "No manager" is now "Admin".
+- Table `job_roles` + `users.job_role_id`; `server/src/lib/jobRoles.js` turns the access into the existing `role` / `can_manage_people` fields, so all other rules are unchanged. `users.position` always holds the role's name.
+- API: `/api/roles` (GET admin + managers; POST / PATCH / DELETE admin). Users: `jobRoleId` in create / update, `?jobRoleId=` filter. Changing a role changes everyone who has it; a role in use can't be deleted.
+- Managers may only give roles that do tasks. The migration turns existing job titles into roles.
+- Tests: backend 386 (new `roles.test.js`, 35 checks), frontend 146.
+- Still to do: README + user guide (they still describe Manager/Employee, Job title and the tick box), merge to main.

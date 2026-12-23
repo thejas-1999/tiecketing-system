@@ -9,7 +9,8 @@ export interface User {
   name: string
   email: string
   role: Role
-  position: string | null
+  position: string | null // the name of their role, e.g. "System Head"
+  jobRoleId?: number | null
   isActive: boolean
   isApproved?: boolean // false = added by a manager, waiting for the admin's approval
   canManagePeople?: boolean // managers: may add / edit / deactivate people (false = tasks only, e.g. a Team Lead)
@@ -18,6 +19,11 @@ export interface User {
   createdAt: string
   updatedAt: string
 }
+
+// A role the admin named, and what it may do: staff = does tasks · lead = leads a team ·
+// head = leads a team and manages people
+export type RoleAccess = 'staff' | 'lead' | 'head'
+export interface JobRole { id: number; name: string; access: RoleAccess; people?: number }
 
 export interface PersonBrief {
   id: number

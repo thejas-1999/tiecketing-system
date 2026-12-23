@@ -8,10 +8,14 @@ import type { Routes } from '../../test/utils'
 import type { DeactivationCheck, Role, User } from '../../types'
 
 const ADMIN = makeUser({ id: 1, role: 'admin', name: 'Admin', email: 'admin@company.local' })
-const RAVI = makeUser({ id: 2, role: 'manager', name: 'Ravi Kumar', email: 'ravi@company.local', position: 'Team Lead' })
-const MEERA = makeUser({ id: 5, role: 'manager', name: 'Meera Iyer', email: 'meera@company.local' })
-const PRIYA = makeUser({ id: 3, role: 'employee', name: 'Priya Sharma', email: 'priya@company.local', position: 'Developer', reportsToId: 2, reportsTo: { id: 2, name: 'Ravi Kumar' } })
+const RAVI = makeUser({ id: 2, role: 'manager', name: 'Ravi Kumar', email: 'ravi@company.local', position: 'System Head', jobRoleId: 11 })
+const MEERA = makeUser({ id: 5, role: 'manager', name: 'Meera Iyer', email: 'meera@company.local', position: 'System Head', jobRoleId: 11 })
+const PRIYA = makeUser({ id: 3, role: 'employee', name: 'Priya Sharma', email: 'priya@company.local', position: 'Developer', jobRoleId: 13, reportsToId: 2, reportsTo: { id: 2, name: 'Ravi Kumar' } })
 const ARJUN = makeUser({ id: 4, role: 'employee', name: 'Arjun Rao', email: 'arjun@company.local', reportsToId: 2, reportsTo: { id: 2, name: 'Ravi Kumar' } })
+const ROLES = [
+  { id: 13, name: 'Developer', access: 'staff', people: 1 }, { id: 11, name: 'System Head', access: 'head', people: 2 },
+  { id: 12, name: 'Team Lead', access: 'lead', people: 0 }, { id: 14, name: 'Tester', access: 'staff', people: 0 },
+]
 const EVERYONE = [ADMIN, RAVI, MEERA, PRIYA, ARJUN]
 
 const check = (over: Partial<DeactivationCheck> = {}): DeactivationCheck => ({
@@ -32,6 +36,7 @@ function setup(meRole: Role, extra: Routes = {}, users: User[] = EVERYONE, meOve
     'GET /auth/me': [200, { user: me }],
     'GET /notifications/unread-count': [200, { unreadCount: 0 }],
     'GET /tasks': [200, { tasks: [] }],
+    'GET /roles': [200, { roles: ROLES }],
     'GET /users': (_b, path) => {
       const q = new URLSearchParams(path.split('?')[1])
       let list = meRole === 'manager' ? users.filter((u) => u.reportsToId === me.id) : users
@@ -61,8 +66,8 @@ describe('Users page — list & filters', () => {
     const table = await screen.findByRole('table')
     const priya = within(table).getByText('Priya Sharma').closest('tr')!
     expect(priya).toHaveTextContent('priya@company.local')
-    expect(priya).toHaveTextContent('Employee')
-    expect(priya).toHaveTextContent('Developer')
+    expect(priya).toHaveTextContent('Developer') // the admin's own role name
+    expect(within(table).getByText('Ravi Kumar', { selector: 'p' }).closest('tr')).toHaveTextContent('System Head')
     expect(priya).toHaveTextContent('Ravi Kumar') // reports to
     expect(priya).toHaveTextContent('Active')
     expect(within(table).getAllByText('Admin')[0].closest('tr')).toHaveTextContent('(you)')
@@ -75,10 +80,10 @@ describe('Users page — list & filters', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Deactivated' }))
     await waitFor(() => expect(usersQuery(calls)).toBe('/users?active=false'))
     await userEvent.click(screen.getByRole('button', { name: 'All' }))
-    await userEvent.selectOptions(screen.getByLabelText('Role'), 'employee')
+    await userEvent.selectOptions(await screen.findByLabelText('Role'), 'Developer')
     await userEvent.selectOptions(screen.getByLabelText('Team'), "Ravi Kumar's team")
     await userEvent.type(screen.getByLabelText('Search people'), 'pri')
-    await waitFor(() => expect(usersQuery(calls)).toBe('/users?role=employee&managerId=2&search=pri'))
+    await waitFor(() => expect(usersQuery(calls)).toBe('/users?jobRoleId=13&managerId=2&search=pri'))
   })
 
   it('manager sees "My team", without the admin-only filters', async () => {
@@ -104,28 +109,27 @@ describe('Users page — add & edit', () => {
     await userEvent.type(within(dialog).getByLabelText('Full name'), 'Kiran Das')
     await userEvent.type(within(dialog).getByLabelText('Email (used to log in)'), 'Kiran@Company.local')
     await userEvent.type(within(dialog).getByLabelText('Starting password'), 'Welcome@123')
+    await userEvent.selectOptions(within(dialog).getByLabelText('Role'), 'Developer')
     await userEvent.selectOptions(within(dialog).getByLabelText('Reports to'), 'Meera Iyer')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Add person' }))
     await waitFor(() => expect(sent(calls, 'POST', '/users')).toEqual({
-      name: 'Kiran Das', email: 'kiran@company.local', password: 'Welcome@123', position: null, role: 'employee', reportsToId: 5,
+      name: 'Kiran Das', email: 'kiran@company.local', password: 'Welcome@123', jobRoleId: 13, reportsToId: 5,
     }))
     expect(await screen.findByText(/Kiran Das was added/)).toBeInTheDocument()
   })
 
-  it('a new manager can report to another manager, with "Can manage people" off (Team Lead)', async () => {
+  it('a new Team Lead can report to a System Head', async () => {
     const { calls } = setup('admin', { 'POST /users': [201, { user: MEERA }] })
     await userEvent.click(await screen.findByRole('button', { name: '+ Add person' }))
     const dialog = screen.getByRole('dialog')
-    await userEvent.selectOptions(within(dialog).getByLabelText('Role'), 'manager')
+    await userEvent.selectOptions(within(dialog).getByLabelText('Role'), 'Team Lead')
+    expect(within(dialog).getByText('Leads a team')).toBeInTheDocument() // says what the role may do
     await userEvent.type(within(dialog).getByLabelText('Full name'), 'Anu')
     await userEvent.type(within(dialog).getByLabelText('Email (used to log in)'), 'anu@company.local')
     await userEvent.type(within(dialog).getByLabelText('Starting password'), 'Welcome@123')
     await userEvent.selectOptions(within(dialog).getByLabelText('Reports to'), 'Ravi Kumar')
-    const people = within(dialog).getByRole('checkbox', { name: /Can manage people/ })
-    expect(people).toBeChecked()
-    await userEvent.click(people)
     await userEvent.click(within(dialog).getByRole('button', { name: 'Add person' }))
-    await waitFor(() => expect(sent(calls, 'POST', '/users')).toMatchObject({ role: 'manager', reportsToId: 2, canManagePeople: false }))
+    await waitFor(() => expect(sent(calls, 'POST', '/users')).toMatchObject({ jobRoleId: 12, reportsToId: 2 }))
   })
 
   it("editing a manager: people below them can't be their boss", async () => {
@@ -167,6 +171,7 @@ describe('Users page — add & edit', () => {
     await userEvent.type(within(dialog).getByLabelText('Starting password'), 'short')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Add person' }))
     expect(within(dialog).getByText('Name is required')).toBeInTheDocument()
+    expect(within(dialog).getByText('Choose a role', { selector: 'p' })).toBeInTheDocument()
     expect(within(dialog).getByText(/valid email/)).toBeInTheDocument()
     expect(within(dialog).getByText('At least 8 characters')).toBeInTheDocument()
     expect(calls.some((c) => c.method === 'POST')).toBe(false)
@@ -189,21 +194,24 @@ describe('Users page — add & edit', () => {
     await userEvent.type(within(dialog).getByLabelText('Full name'), 'X Y')
     await userEvent.type(within(dialog).getByLabelText('Email (used to log in)'), 'priya@company.local')
     await userEvent.type(within(dialog).getByLabelText('Starting password'), 'Welcome@123')
+    await userEvent.selectOptions(within(dialog).getByLabelText('Role'), 'Developer')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Add person' }))
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('already in use')
   })
 
-  it('manager adds a team member: no role / manager fields sent', async () => {
+  it('manager adds a team member: only roles that do tasks, no "Reports to"', async () => {
     const { calls } = setup('manager', { 'POST /users': [201, { user: PRIYA }] })
     await userEvent.click(await screen.findByRole('button', { name: '+ Add team member' }))
     const dialog = screen.getByRole('dialog', { name: 'Add a team member' })
-    expect(within(dialog).queryByLabelText('Role')).not.toBeInTheDocument()
+    expect(within(dialog).queryByLabelText('Reports to')).not.toBeInTheDocument()
+    expect(within(dialog).queryByRole('option', { name: 'System Head' })).not.toBeInTheDocument()
+    await userEvent.selectOptions(within(dialog).getByLabelText('Role'), 'Tester')
     await userEvent.type(within(dialog).getByLabelText('Full name'), 'Kiran Das')
     await userEvent.type(within(dialog).getByLabelText('Email (used to log in)'), 'kiran@company.local')
     await userEvent.type(within(dialog).getByLabelText('Starting password'), 'Welcome@123')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Add person' }))
     await waitFor(() => expect(sent(calls, 'POST', '/users')).toEqual({
-      name: 'Kiran Das', email: 'kiran@company.local', password: 'Welcome@123', position: null,
+      name: 'Kiran Das', email: 'kiran@company.local', password: 'Welcome@123', jobRoleId: 14,
     }))
   })
 
@@ -217,17 +225,16 @@ describe('Users page — add & edit', () => {
     await waitFor(() => expect(sent(calls, 'PATCH', '/users/3')).toEqual({ reportsToId: 5 }))
   })
 
-  it('manager edit: email locked, no role field', async () => {
+  it('manager edit: email locked, role only among those that do tasks', async () => {
     const { calls } = setup('manager', { 'PATCH /users/3': [200, { user: PRIYA }] })
     const detail = await openPerson('Priya Sharma')
     await userEvent.click(within(detail).getByRole('button', { name: 'Edit' }))
     const form = screen.getByRole('dialog', { name: 'Edit Priya Sharma' })
     expect(within(form).getByLabelText('Email (used to log in)')).toBeDisabled()
-    expect(within(form).queryByLabelText('Role')).not.toBeInTheDocument()
-    await userEvent.clear(within(form).getByLabelText('Job title (optional)'))
-    await userEvent.type(within(form).getByLabelText('Job title (optional)'), 'Senior Developer')
+    expect(within(form).getByLabelText('Role')).toHaveValue('13')
+    await userEvent.selectOptions(within(form).getByLabelText('Role'), 'Tester')
     await userEvent.click(within(form).getByRole('button', { name: 'Save changes' }))
-    await waitFor(() => expect(sent(calls, 'PATCH', '/users/3')).toEqual({ position: 'Senior Developer' }))
+    await waitFor(() => expect(sent(calls, 'PATCH', '/users/3')).toEqual({ jobRoleId: 14 }))
   })
 
   it('own account: no Deactivate or Reset password', async () => {
@@ -236,6 +243,50 @@ describe('Users page — add & edit', () => {
     expect(within(detail).getByRole('button', { name: 'Edit' })).toBeInTheDocument()
     expect(within(detail).queryByRole('button', { name: 'Deactivate' })).not.toBeInTheDocument()
     expect(within(detail).queryByRole('button', { name: 'Reset password' })).not.toBeInTheDocument()
+  })
+})
+
+describe('Users page — roles the admin names', () => {
+  it('Edit button on the row opens the form directly', async () => {
+    setup('admin')
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Priya Sharma' }))
+    expect(screen.getByRole('dialog', { name: 'Edit Priya Sharma' })).toBeInTheDocument()
+  })
+
+  it('adds a role with a name and what it can do', async () => {
+    const { calls } = setup('admin', { 'POST /roles': [201, { role: ROLES[0] }] })
+    await userEvent.click(await screen.findByRole('button', { name: 'Roles' }))
+    const list = screen.getByRole('dialog', { name: 'Roles' })
+    expect(await within(list).findByText('System Head')).toBeInTheDocument()
+    expect(within(list).getByText('Leads a team and manages people · 2 people')).toBeInTheDocument()
+    await userEvent.click(within(list).getByRole('button', { name: '+ New role' }))
+    const form = screen.getByRole('dialog', { name: 'New role' })
+    await userEvent.type(within(form).getByLabelText('Role name'), 'Accounts Head')
+    await userEvent.click(within(form).getByRole('radio', { name: /Also gives tasks/ }))
+    await userEvent.click(within(form).getByRole('button', { name: 'Save role' }))
+    await waitFor(() => expect(sent(calls, 'POST', '/roles')).toEqual({ name: 'Accounts Head', access: 'lead' }))
+    expect(await screen.findByText('Role "Accounts Head" added')).toBeInTheDocument()
+  })
+
+  it('renames a role; one in use has no Delete, an unused one has', async () => {
+    const { calls } = setup('admin', { 'PATCH /roles/11': [200, { role: ROLES[1] }], 'DELETE /roles/12': [200, { message: 'ok' }] })
+    await userEvent.click(await screen.findByRole('button', { name: 'Roles' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit role System Head' }))
+    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
+    expect(screen.getByText('This changes the 2 people who have this role.')).toBeInTheDocument()
+    await userEvent.clear(screen.getByLabelText('Role name'))
+    await userEvent.type(screen.getByLabelText('Role name'), 'Department Head')
+    await userEvent.click(screen.getByRole('button', { name: 'Save role' }))
+    await waitFor(() => expect(sent(calls, 'PATCH', '/roles/11')).toEqual({ name: 'Department Head', access: 'head' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit role Team Lead' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'DELETE' && c.path === '/roles/12')).toBe(true))
+  })
+
+  it("managers don't see the Roles button", async () => {
+    setup('manager')
+    await screen.findByRole('table')
+    expect(screen.queryByRole('button', { name: 'Roles' })).not.toBeInTheDocument()
   })
 })
 
@@ -391,8 +442,8 @@ describe('Users page — "No tasks" tab', () => {
     const { calls } = setup('admin', { 'GET /users/availability': [200, AVAIL] })
     await userEvent.click(await screen.findByRole('button', { name: 'No tasks' }))
     await screen.findByRole('table')
-    await userEvent.selectOptions(screen.getByLabelText('Role'), 'manager')
-    await waitFor(() => expect(calls.some((c) => c.path === '/users/availability?free=true&role=manager')).toBe(true))
+    await userEvent.selectOptions(screen.getByLabelText('Role'), 'System Head')
+    await waitFor(() => expect(calls.some((c) => c.path === '/users/availability?free=true&jobRoleId=11')).toBe(true))
     await userEvent.type(screen.getByLabelText('Search people'), 'arj')
     await waitFor(() => expect(within(screen.getByRole('table')).queryByText('Priya Sharma')).not.toBeInTheDocument())
     expect(within(screen.getByRole('table')).getByText('Arjun Rao')).toBeInTheDocument()
@@ -450,6 +501,7 @@ describe('Users page — approval of people a manager adds', () => {
     await userEvent.type(screen.getByLabelText('Full name'), 'Kiran Das')
     await userEvent.type(screen.getByLabelText('Email (used to log in)'), 'kiran@company.local')
     await userEvent.click(screen.getByRole('button', { name: 'Generate' }))
+    await userEvent.selectOptions(screen.getByLabelText('Role'), 'Developer')
     await userEvent.click(screen.getByRole('button', { name: 'Add person' }))
     expect(await screen.findByText(/sent to the admin for approval/)).toBeInTheDocument()
   })

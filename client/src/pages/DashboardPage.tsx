@@ -91,8 +91,8 @@ export default function DashboardPage() {
             <dl className="grid grid-cols-2 gap-4 text-sm">
               {data.role === 'admin' ? (
                 <>
-                  <div><dt className="text-xs text-slate-500">Managers</dt><dd className="mt-1 text-xl font-semibold">{people.managers}</dd></div>
-                  <div><dt className="text-xs text-slate-500">Employees</dt><dd className="mt-1 text-xl font-semibold">{people.employees}</dd></div>
+                  <div><dt className="text-xs text-slate-500">Lead a team</dt><dd className="mt-1 text-xl font-semibold">{people.managers}</dd></div>
+                  <div><dt className="text-xs text-slate-500">Do tasks</dt><dd className="mt-1 text-xl font-semibold">{people.employees}</dd></div>
                 </>
               ) : (
                 <div><dt className="text-xs text-slate-500">Team members</dt><dd className="mt-1 text-xl font-semibold">{people.teamSize}</dd></div>

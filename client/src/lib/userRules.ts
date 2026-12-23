@@ -1,6 +1,6 @@
 // What the logged-in person may do to someone on the Users page — the same rules the server
 // enforces, used here only to decide which buttons to show.
-import type { User } from '../types'
+import type { RoleAccess, User } from '../types'
 
 export interface UserActions {
   edit: boolean
@@ -17,6 +17,13 @@ export interface UserActions {
 // "Can manage people" switch is on. (Without it a manager, e.g. a Team Lead, only handles tasks.)
 export const canManagePeople = (me: User) =>
   me.role === 'admin' || (me.role === 'manager' && me.canManagePeople !== false)
+
+// What a role may do, in plain words
+export const ACCESS_INFO: Record<RoleAccess, { label: string; hint: string }> = {
+  staff: { label: 'Does tasks', hint: 'Gets tasks, starts them and completes them.' },
+  lead: { label: 'Leads a team', hint: 'Also gives tasks to the people under them and sees their reports.' },
+  head: { label: 'Leads a team and manages people', hint: 'Also adds people, edits or deactivates them, and resets passwords.' },
+}
 
 export interface TreeNode { user: User; children: TreeNode[]; below: number }
 
