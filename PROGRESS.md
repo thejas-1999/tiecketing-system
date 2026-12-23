@@ -339,7 +339,7 @@ Responsive rules: stat tiles 2 → 4 columns, tables become stacked cards below 
 
 ## Handover & guides (2026-12-22) ✅
 - [x] `HANDOVER.md` — client installation guide + checklist · `make-handover.bat` (clean zip, no secrets) · `backup-db.bat` (daily mysqldump, keeps 30 days)
-- [x] `docs/MIT-Office-Tasks-User-Guide.pdf` (27 pages, real screenshots) · `docs/MIT-Office-Tasks-Installation-Guide.pdf` (11 pages)
+- [x] `docs/MIT-Office-Tasks-User-Guide.pdf` (29 pages, real screenshots) · `docs/MIT-Office-Tasks-Installation-Guide.pdf` (11 pages)
   - sources: `docs/guide/*.html` + `style.css` + `img/`; regenerate with the scripts in `D:\ticketing-guide-tools` (demo.js seed → shoot.js → pdf.js → demo.js clean)
 - [x] `npm run admin:reset-password` (server) — recovery when the admin forgets their password (uses ADMIN_EMAIL / ADMIN_PASSWORD from .env)
 - [x] Sidebar: full names no longer cut off next to the key + logout icons
@@ -364,4 +364,5 @@ Responsive rules: stat tiles 2 → 4 columns, tables become stacked cards below 
 - Unchanged: deadline and idle alerts go to the direct manager, not the whole chain; the admin approves new employees; managers add employees to their own direct team.
 - Frontend: Users → **Organisation** tab (tree), "Reports to" for managers, the switch in the form, the chain ("Ravi → Anu → Priya") on tasks.
 - Tests: backend 351 (new `hierarchy.test.js`, 46 checks), frontend 142. Checked in a real browser.
-- Still to do: README, user guide PDF + screenshots, merge to main (this deploys to the live site and runs the migration there).
+- README, HANDOVER.md and both guide PDFs updated (User Guide 29 pages, all screenshots retaken; new sample office with 4 levels in `demo.js`).
+- Still to do: merge to main (this deploys to the live site and runs the migration there).

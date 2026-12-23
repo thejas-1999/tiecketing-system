@@ -29,9 +29,9 @@
   <div><b>Part A — Employees</b>
     A1. Your dashboard<br>A2. Your tasks: Start → Mark complete<br>A3. Notifications (the bell)<br>A4. Using it on your phone<br>A5. Your daily routine</div>
   <div><b>Part B — Managers</b>
-    B1. Your team dashboard<br>B2. The Tasks page<br>B3. Giving someone a task<br>B4. Following up a task<br>B5. Your notifications<br>B6. My Team: adding and managing people<br>B7. "No tasks": who is free<br>B8. Passing on a task the admin gave you<br>B9. Reports and Excel downloads<br>B10. Your daily routine</div>
+    B1. Your team dashboard<br>B2. The Tasks page<br>B3. Giving someone a task<br>B4. Following up a task<br>B5. Your notifications<br>B6. My Team: adding and managing people<br>B7. "No tasks": who is free<br>B8. Passing on a task you were given<br>B9. Reports and Excel downloads<br>B10. Your daily routine</div>
   <div><b>Part D — Admin</b>
-    D1. The office dashboard<br>D2. Users: managing everyone (and approving new people)<br>D3. Tasks across the office<br>D4. Who is free: the whole office<br>D5. Reports for everyone<br>D6–D13. Duties and responsibilities: first day, people changes, daily / weekly / monthly checklists, security, server PC care, do's and don'ts</div>
+    D1. The office dashboard<br>D2. Users: managing everyone, approving new people, and levels of managers<br>D3. Tasks across the office<br>D4. Who is free: the whole office<br>D5. Reports for everyone<br>D6–D13. Duties and responsibilities: first day, people changes, daily / weekly / monthly checklists, security, server PC care, do's and don'ts</div>
   <div><b>Part C — Quick answers</b>
     Who can do what · Common questions · Who to contact</div>
 </div>
@@ -39,7 +39,7 @@
 <div class="note"><b>For the admin explaining this:</b> a good order is: show everyone "Getting started" together (10 min), then Part A to the employees and Part B to the managers. Part D is for you: what the admin can do, and your duties and responsibilities. Fill in the contact box on the last page before printing.</div>
 
 <h3>1. What the app does</h3>
-<p><b>MIT Office Tasks</b> is our office's task board. Managers give tasks with a deadline; employees start them and mark them complete; everyone gets a notification when something changes. Managers can pass on tasks the admin gives them, and new people a manager adds join only after the <b>admin approves</b> them.</p>
+<p><b>MIT Office Tasks</b> is our office's task board. Managers give tasks with a deadline; employees start them and mark them complete; everyone gets a notification when something changes. Managers can pass on tasks they are given, and new people a manager adds join only after the <b>admin approves</b> them.</p>
 <p>It runs only on our office network. Nothing to install — you just open it in Chrome or Edge.</p>
 
 <!-- ============ GETTING STARTED ============ -->
@@ -157,8 +157,9 @@
 
 <!-- ============ PART B ============ -->
 <div class="part">
-<div class="part-title"><div class="tag">Part B</div><h2>For managers</h2><p>Give tasks to your team, pass on tasks the admin gives you, follow them up, see who is free, and check reports.</p></div>
-<p>As a manager you see <b>your own team</b> (the people who report to you) and the tasks you gave. Everything in Part A applies to you too — the admin can also give <i>you</i> tasks, which appear on the Tasks page. You can do them yourself or <b>pass them on</b> to someone in your team (B8).</p>
+<div class="part-title"><div class="tag">Part B</div><h2>For managers</h2><p>Give tasks to your team, pass on tasks you are given, follow them up, see who is free, and check reports.</p></div>
+<p>As a manager you see <b>your team</b> and the tasks you gave. Your team is <b>everyone below you</b>: the people who report to you, and, if some of them are managers or Team Leads, the people who report to them too. Everything in Part A applies to you as well: the admin or your own manager can give <i>you</i> tasks, which appear on the Tasks page. You can do them yourself or <b>pass them on</b> to someone in your team (B8).</p>
+<div class="note"><b>Are you a Team Lead?</b> The admin can set your account to <b>tasks only</b>. You then give, move and pass on tasks as described here, but adding people, editing or deactivating them and resetting passwords is done by your manager or the admin. Those buttons don't appear for you.</div>
 
 <h3>B1. Your team dashboard</h3>
 <figure><img src="img/10-mgr-dashboard.png" alt=""><figcaption>Manager dashboard — overdue tasks, what's coming up and who in your team is online</figcaption></figure>
@@ -194,7 +195,7 @@
   <li><b>Edit</b> — change the title, description, priority, <b>deadline</b>, or move the task to <b>someone else</b> (both people are notified).</li>
   <li><b>Delete</b> — only for tasks given by mistake. Completed work should stay for the reports.</li>
 </ul>
-<div class="note"><b>Overdue alerts:</b> when a deadline passes, you and the admin are notified automatically (once per task). The employee sees the task in red as "Deadline passed".</div>
+<div class="note"><b>Overdue alerts:</b> when a deadline passes, the person who gave the task, the employee's direct manager and the admin are notified automatically (once per task). The employee sees the task in red as "Deadline passed".</div>
 
 <h3>B5. Your notifications</h3>
 <figure><img src="img/14-mgr-bell.png" alt=""><figcaption>A manager's bell: a "no tasks" alert, a deadline passed, and completed tasks</figcaption></figure>
@@ -206,8 +207,10 @@
 </table>
 
 <h3>B6. My Team: adding and managing people</h3>
-<figure><img src="img/15-mgr-team.png" alt=""><figcaption>My Team — everyone who reports to you</figcaption></figure>
-<p><b>Add someone:</b> click <b>+ Add team member</b>, fill in the name, job title and email, and set a starting password (<b>Generate</b> makes a strong one, <b>Show</b> lets you read it). Give the password to the person <b>in person</b> and ask them to change it at first login.</p>
+<figure><img src="img/15-mgr-team.png" alt=""><figcaption>My Team — everyone below you, with who they report to</figcaption></figure>
+<p><b>See the levels:</b> the <b>Organisation</b> tab shows your team as a tree. Click the arrow to fold a branch, or a person to open their details.</p>
+<figure><img src="img/25-mgr-tree.png" alt=""><figcaption>My Team → Organisation: a Team Lead and the people below them</figcaption></figure>
+<p><b>Add someone</b> (they will report directly to you): click <b>+ Add team member</b>, fill in the name, job title and email, and set a starting password (<b>Generate</b> makes a strong one, <b>Show</b> lets you read it). Give the password to the person <b>in person</b> and ask them to change it at first login.</p>
 <figure><img src="img/17-mgr-add-member.png" alt=""><figcaption>Adding a team member — they join your team as an employee</figcaption></figure>
 <div class="note"><b>The admin approves new people.</b> Someone you add is saved as <b>Waiting for approval</b> and <b>can't log in yet</b>. The admin gets a notification; when they approve, you get one too and the person can log in. If the admin declines, the request is removed and you are told. You can see your requests on the <b>Waiting for approval</b> tab.</div>
 <figure><img src="img/24-mgr-waiting.png" alt=""><figcaption>My Team → Waiting for approval: people you added that the admin hasn't approved yet</figcaption></figure>
@@ -215,7 +218,7 @@
 <p><b>Click a person</b> to see their details and open tasks, and to:</p>
 <figure><img src="img/18-mgr-person.png" alt=""><figcaption>A team member's details</figcaption></figure>
 <ul>
-  <li><b>Edit</b> — fix their name or job title (only the admin changes emails and roles).</li>
+  <li><b>Edit</b> — fix their name or job title (only the admin changes emails, roles and who reports to whom).</li>
   <li><b>Reset password</b> — when they forget it. They are logged out everywhere and must use the new one.</li>
   <li><b>Move open tasks</b> — hand all their unfinished work to someone else (e.g. during leave).</li>
   <li><b>Deactivate</b> — when someone leaves. See below.</li>
@@ -243,23 +246,24 @@
   <li><b>Last task finished</b>.</li>
 </ul>
 <p>Click <b>Give a task</b> — the New task form opens with that person already chosen.</p>
-<div class="note"><b>Automatic alert:</b> if an employee is logged in for <b>more than 2 hours with no task</b>, you get a "has no tasks" notification, repeated <b>every hour</b> until they get a task or log out. Time when they are logged out is not counted.</div>
+<div class="note"><b>Automatic alert:</b> if an employee is logged in for <b>more than 2 hours with no task</b>, their direct manager gets a "has no tasks" notification, repeated <b>every hour</b> until they get a task or log out. Time when they are logged out is not counted.</div>
 
-<h3>B8. Passing on a task the admin gave you</h3>
-<p>When the admin gives <b>you</b> a task, you can do it yourself or hand it to someone in your team:</p>
+<h3>B8. Passing on a task you were given</h3>
+<p>When the admin or your manager gives <b>you</b> a task, you can do it yourself or hand it to someone in your team:</p>
 <ol class="steps">
-  <li>On the <b>Tasks</b> page, click the task the admin gave you.</li>
+  <li>On the <b>Tasks</b> page, click the task you were given.</li>
   <li>Under <b>Pass this task to someone in your team</b>, choose the person.</li>
   <li>Click <b>Pass on</b>. They get a notification saying you passed it on and who it is from.</li>
 </ol>
 <figure><img src="img/22-mgr-pass-on.png" alt=""><figcaption>A task from the admin: choose a team member and click Pass on</figcaption></figure>
 <ul>
-  <li>The <b>admin stays as the person who gave the task</b>, and is told who is doing it.</li>
-  <li>Changed your mind? Open the task again to move it to <b>someone else</b> in your team, or choose <b>Take it back</b> to do it yourself.</li>
-  <li>When the task is completed, <b>both you and the admin</b> get a notification.</li>
-  <li>You can pass on only tasks <b>given to you</b>, and only to people in <b>your own team</b>. Tasks you created yourself are changed with <b>Edit</b>.</li>
+  <li>The <b>person who gave the task stays the same</b> (here the admin), and is told who is doing it.</li>
+  <li>If you pass it to another manager or a Team Lead, <b>they can pass it on again</b>. The task shows every step, for example "Nisha Menon → Ravi Kumar".</li>
+  <li>Changed your mind? Open the task again to move it to <b>someone else</b> in your team, or choose <b>Take it back</b> to do it yourself. This works even if it was passed on again after you.</li>
+  <li>When the task is completed, <b>the person who gave it and everyone who passed it on</b> get a notification.</li>
+  <li>You can pass on only tasks <b>given to you</b>, and only to people <b>below you</b>. Tasks you created yourself are changed with <b>Edit</b>.</li>
 </ul>
-<figure><img src="img/23-mgr-passed.png" alt=""><figcaption>After passing it on: "Passed on by" shows it went through you</figcaption></figure>
+<figure><img src="img/23-mgr-passed.png" alt=""><figcaption>After passing it on: "Passed on by" shows every manager it went through</figcaption></figure>
 
 <h3>B9. Reports and Excel downloads</h3>
 <figure><img src="img/21-mgr-reports.png" alt=""><figcaption>Reports for the last 30 days</figcaption></figure>
@@ -275,7 +279,7 @@
   <li><b>Morning:</b> dashboard → red banner (overdue) → follow up.</li>
   <li>Check <b>No tasks</b> and give work to anyone who is free.</li>
   <li>React to the bell: check completed work, handle passed deadlines.</li>
-  <li>Pass on any task the admin gave you that someone in your team should do.</li>
+  <li>Pass on any task you were given that someone in your team should do.</li>
   <li><b>Weekly:</b> look at <b>Reports</b> (on-time rate per person).</li>
 </ul>
 </div>
@@ -295,7 +299,28 @@
 
 <h3>D2. Users: managing everyone</h3>
 <figure><img src="img/31-adm-users.png" alt=""><figcaption>Users: everyone, with their role, job title and manager</figcaption></figure>
-<p>The admin's <b>Users</b> page shows everyone in the office. Use the tabs (Active · No tasks · Waiting for approval · Deactivated · All), the search box, and the <b>All roles</b> and <b>All teams</b> filters to find people.</p>
+<p>The admin's <b>Users</b> page shows everyone in the office. Use the tabs (Active · Organisation · No tasks · Waiting for approval · Deactivated · All), the search box, and the <b>All roles</b> and <b>All teams</b> filters to find people.</p>
+
+<h3>Levels: managers under managers</h3>
+<p>The office can have as many levels as you need, for example <b>Admin → Operations Head → Manager → Team Lead → Employee</b>. Branches can be different: one team can have a Team Lead and another not. The <b>Organisation</b> tab shows the whole tree.</p>
+<figure><img src="img/40-adm-tree.png" alt=""><figcaption>Users → Organisation: who is below whom</figcaption></figure>
+<ul>
+  <li><b>Build it with "Reports to".</b> Everyone has <b>one</b> direct manager. Leave it on "No manager" for people directly under you.</li>
+  <li><b>Name the levels with the job title</b> (Team Lead, Supervisor, Department Head…). Anyone who has people below them needs the role <i>Manager</i>.</li>
+  <li><b>Each manager sees everyone below them</b>, at every level, with their tasks and reports. They don't see people above them or in other branches.</li>
+  <li><b>Moving a manager moves their whole branch.</b> The app doesn't allow loops: nobody can report to someone below them.</li>
+</ul>
+<div class="side">
+  <div>
+    <p><b>Team Leads: "Can manage people".</b> Every manager has this switch, and only the admin can change it.</p>
+    <ul>
+      <li><b>On</b> (normal): they can add people, edit and deactivate them, and reset passwords.</li>
+      <li><b>Off</b>: they only handle tasks. They give, move and pass on tasks and see reports for their team.</li>
+    </ul>
+    <div class="tip">The change works at once; the person doesn't need to log in again.</div>
+  </div>
+  <figure><img src="img/41-adm-team-lead.png" alt=""><figcaption>A Team Lead: reports to a manager, "Can manage people" off</figcaption></figure>
+</div>
 
 <h3>Approving people a manager added</h3>
 <div class="side">
@@ -318,10 +343,10 @@
       <li>Click <b>+ Add person</b>.</li>
       <li>Fill in the <b>full name</b>, <b>job title</b> and <b>email</b> (this is their login).</li>
       <li>Click <b>Generate</b> for a strong starting password (<b>Show</b> lets you read it).</li>
-      <li>Choose the <b>Role</b>: <i>Manager</i> or <i>Employee</i>. For an employee, choose who they <b>report to</b>.</li>
+      <li>Choose the <b>Role</b>: <i>Manager</i> or <i>Employee</i>. Then choose who they <b>report to</b>; managers can report to another manager.</li>
       <li>Click <b>Add person</b>, then give them the email and password <b>in person</b>.</li>
     </ol>
-    <div class="tip"><b>Tip:</b> add the <b>managers first</b>, then the employees, so you can choose each employee's manager straight away.</div>
+    <div class="tip"><b>Tip:</b> add the <b>managers first</b>, starting from the top, then the employees, so you can choose each person's manager straight away.</div>
   </div>
   <figure><img src="img/32-adm-add-person.png" alt=""><figcaption>Add a person: role and manager</figcaption></figure>
 </div>
@@ -333,7 +358,8 @@
     <ul>
       <li>the <b>email</b> (their login, including your own);</li>
       <li>the <b>role</b>: promote an employee to manager, or the other way round;</li>
-      <li><b>Reports to</b>: move an employee to another team.</li>
+      <li><b>Reports to</b>: move an employee or a manager (with their whole branch) under someone else;</li>
+      <li><b>Can manage people</b>, for managers.</li>
     </ul>
     <div class="note"><b>Rules the app enforces:</b> a manager who still has team members can't be made an employee or deactivated, so move the team first. Nobody can deactivate the admin account or their own account, and the admin's role can't be changed.</div>
   </div>
@@ -348,7 +374,7 @@
   <li><b>+ New task</b>: the admin can give a task to <b>any</b> manager or employee, for example a report for a manager.</li>
   <li>The admin can <b>edit, reassign, reopen or delete any task</b>, including tasks given by managers. Use this mainly when a manager is away.</li>
   <li>The admin receives a <b>"Deadline passed"</b> notification for every overdue task in the office.</li>
-  <li>When a manager <b>passes on</b> a task you gave them, you are told who is doing it. You stay as the person who gave it, and you hear when it is completed.</li>
+  <li>When a manager <b>passes on</b> a task you gave them, you are told who is doing it, at every step. You stay as the person who gave it, and you hear when it is completed.</li>
 </ul>
 
 <h3>D4. Who is free: the whole office</h3>
@@ -366,7 +392,7 @@
 <h3>D6. First day (setting up)</h3>
 <ul class="check">
   <li>Log in with the temporary admin password and <b>change it immediately</b> (key icon).</li>
-  <li>Add all <b>managers</b>, then all <b>employees</b> with the right manager.</li>
+  <li>Add all <b>managers</b> from the top down, then all <b>employees</b>, each with the right manager. Check the result on the <b>Organisation</b> tab.</li>
   <li>Hand out logins <b>in person</b>, and ask everyone to change their password at first login.</li>
   <li>Bookmark the app address on every office PC and explain this guide (Getting started, then Part A and Part B).</li>
   <li>Fill in the <b>Who to contact</b> box at the end of this guide.</li>
@@ -377,8 +403,8 @@
   <tr><th style="width:24%">When</th><th>What the admin does</th></tr>
   <tr><td><b>Someone joins</b></td><td>Add person → role and manager → give the login in person. Managers can also add employees to their own team; you <b>approve</b> them first (Users → Waiting for approval).</td></tr>
   <tr><td><b>Someone changes team</b></td><td>Edit → <b>Reports to</b> → the new manager. Their open tasks stay with them; move them if the old manager gave them.</td></tr>
-  <tr><td><b>Someone is promoted</b></td><td>Edit → Role → <b>Manager</b>. They stop reporting to anyone and can then build their own team.</td></tr>
-  <tr><td><b>A manager steps down / leaves</b></td><td>First move every team member to another manager (Edit → Reports to). Then change the role or deactivate.</td></tr>
+  <tr><td><b>Someone is promoted</b></td><td>Edit → Role → <b>Manager</b>. They keep their manager and can now have people reporting to them. For a Team Lead, turn off <b>Can manage people</b>.</td></tr>
+  <tr><td><b>A manager steps down / leaves</b></td><td>First move everyone who reports directly to them to another manager (Edit → Reports to); people further down move along. Then change the role or deactivate.</td></tr>
   <tr><td><b>Long leave</b></td><td><b>Move open tasks</b> to a colleague, so deadlines aren't missed.</td></tr>
   <tr><td><b>Someone leaves</b></td><td><b>Deactivate</b> on their last day and move their open tasks. Never delete people; deactivating keeps their history for reports.</td></tr>
   <tr><td><b>Forgotten password</b></td><td>Person → <b>Reset password</b> → give the new one in person. Check it's really them asking.</td></tr>
@@ -442,23 +468,25 @@
 <h3>Who can do what</h3>
 <table>
   <tr><th style="width:40%"></th><th>Employee</th><th>Manager</th><th>Admin</th></tr>
-  <tr><td>See tasks</td><td>Own tasks</td><td>Own team + tasks given to them</td><td>All</td></tr>
+  <tr><td>See tasks</td><td>Own tasks</td><td>Everyone below them + tasks given to them</td><td>All</td></tr>
   <tr><td>Start / complete own tasks</td><td>✔</td><td>✔</td><td>—</td></tr>
-  <tr><td>Create &amp; assign tasks</td><td>—</td><td>To own team</td><td>To anyone</td></tr>
+  <tr><td>Create &amp; assign tasks</td><td>—</td><td>To anyone below them</td><td>To anyone</td></tr>
   <tr><td>Edit, reassign, reopen, delete a task</td><td>—</td><td>Tasks they gave</td><td>Any task</td></tr>
-  <tr><td>Pass on a task they were given</td><td>—</td><td>To own team</td><td>—</td></tr>
-  <tr><td>Add people</td><td>—</td><td>Own team, after the admin approves</td><td>Everyone</td></tr>
+  <tr><td>Pass on a task they were given</td><td>—</td><td>To anyone below them</td><td>—</td></tr>
+  <tr><td>Add people</td><td>—</td><td>Own team, after the admin approves *</td><td>Everyone</td></tr>
   <tr><td>Approve or decline people managers add</td><td>—</td><td>—</td><td>✔</td></tr>
-  <tr><td>Reset passwords, deactivate</td><td>—</td><td>Own team</td><td>Everyone</td></tr>
-  <tr><td>Change emails, roles, who reports to whom</td><td>—</td><td>—</td><td>✔</td></tr>
-  <tr><td>Reports</td><td>Own</td><td>Own team</td><td>Everyone</td></tr>
-  <tr><td>"No tasks" view and alerts</td><td>—</td><td>Own team</td><td>Managers &amp; employees</td></tr>
+  <tr><td>Edit people, reset passwords, deactivate</td><td>—</td><td>Everyone below them *</td><td>Everyone</td></tr>
+  <tr><td>Change emails, roles, who reports to whom, "Can manage people"</td><td>—</td><td>—</td><td>✔</td></tr>
+  <tr><td>Reports</td><td>Own</td><td>Own + everyone below them</td><td>Everyone</td></tr>
+  <tr><td>"No tasks" view</td><td>—</td><td>Everyone below them</td><td>Managers &amp; employees</td></tr>
+  <tr><td>"Has no tasks" alerts</td><td>—</td><td>Employees who report directly to them</td><td>Employees without a manager</td></tr>
 </table>
+<p>* Not for managers whose <b>Can manage people</b> is off, such as Team Leads.</p>
 
 <h3>Common questions</h3>
 <table>
   <tr><th style="width:38%">Question</th><th>Answer</th></tr>
-  <tr><td>I forgot my password.</td><td>Ask your manager (or the admin) to <b>Reset password</b>. Change it with the key icon after logging in.</td></tr>
+  <tr><td>I forgot my password.</td><td>Ask your manager (or the admin) to <b>Reset password</b>. If you report to a Team Lead who can't do that, ask their manager or the admin. Change it with the key icon after logging in.</td></tr>
   <tr><td>The page doesn't open.</td><td>Check you are on the <b>office network / Wi-Fi</b> and using the right address. If nobody can open it, tell the admin — the office server PC may be off.</td></tr>
   <tr><td>It says my session ended.</td><td>You were logged out (browser closed for 10+ minutes, password changed, or long inactivity). Just log in again.</td></tr>
   <tr><td>I marked a task complete by mistake.</td><td>Ask the manager who gave it — they can reopen it.</td></tr>
