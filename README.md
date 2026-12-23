@@ -80,7 +80,12 @@ It is free to run, needs no cloud, and the data never leaves the office: one PC 
     <td><img src="docs/guide/img/19-mgr-deactivate.png" alt="Deactivate warning"><br><sub><b>Safe deactivation:</b> move open tasks first</sub></td>
   </tr>
   <tr>
-    <td colspan="2"><img src="docs/guide/img/21-mgr-reports.png" alt="Reports"><br><sub><b>Reports:</b> on-time rate, per-person performance, CSV</sub></td>
+    <td><img src="docs/guide/img/22-mgr-pass-on.png" alt="Passing on a task"><br><sub><b>Passing tasks on:</b> a manager hands the admin's task to a team member</sub></td>
+    <td><img src="docs/guide/img/39-adm-approve.png" alt="Approving a new employee"><br><sub><b>Admin approval:</b> people a manager adds wait for Approve / Decline</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/guide/img/30-adm-dashboard.png" alt="Admin dashboard"><br><sub><b>Admin dashboard:</b> the whole office, with requests waiting for approval</sub></td>
+    <td><img src="docs/guide/img/21-mgr-reports.png" alt="Reports"><br><sub><b>Reports:</b> on-time rate, per-person performance, CSV</sub></td>
   </tr>
 </table>
 
@@ -159,10 +164,10 @@ The full guide covers the firewall rule, start-up with Task Scheduler, backups, 
 ## Tests
 
 ```bash
-# Backend: 278 checks across 11 suites (the server must be running: npm run dev)
+# Backend: 305 checks across 12 suites (the server must be running: npm run dev)
 cd server && npm run test:api
 
-# Frontend: 130 tests, no server needed
+# Frontend: 134 tests, no server needed
 cd client && npm test
 cd client && npx oxlint src && npm run build
 ```
