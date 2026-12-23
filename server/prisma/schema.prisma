@@ -55,10 +55,14 @@ model User {
   // false = added by a manager and waiting for the admin's approval (can't log in yet)
   isApproved   Boolean @default(true) @map("is_approved")
 
+  // Managers only: may add / edit / deactivate people below them and reset their passwords.
+  // false = e.g. a Team Lead, who only handles tasks
+  canManagePeople Boolean @default(true) @map("can_manage_people")
+
   // Last "has no tasks" alert sent to their manager (so it repeats at most once an hour)
   idleAlertedAt DateTime? @map("idle_alerted_at")
 
-  // Employee -> their manager (team)
+  // Employee or manager -> their direct boss. Any number of levels (see src/lib/hierarchy.js)
   reportsToId Int?   @map("reports_to")
   reportsTo   User?  @relation("Team", fields: [reportsToId], references: [id], onDelete: SetNull)
   teamMembers User[] @relation("Team")
@@ -71,6 +75,8 @@ model User {
   tasksAssignedToMe Task[]         @relation("AssignedTo")
   tasksIAssigned    Task[]         @relation("AssignedBy")
   tasksIDelegated   Task[]         @relation("DelegatedBy")
+  handoversFrom     TaskHandover[] @relation("HandoverFrom")
+  handoversTo       TaskHandover[] @relation("HandoverTo")
   sessions          Session[]
   notifications     Notification[]
 
@@ -110,7 +116,7 @@ model Task {
   assignedTo   User @relation("AssignedTo", fields: [assignedToId], references: [id])
   assignedById Int  @map("assigned_by")
   assignedBy   User @relation("AssignedBy", fields: [assignedById], references: [id])
-  // A manager who passed a task they were given on to one of their team members
+  // The LAST manager who passed it on to someone below them (the whole chain is in handovers)
   delegatedById Int?  @map("delegated_by")
   delegatedBy   User? @relation("DelegatedBy", fields: [delegatedById], references: [id], onDelete: SetNull)
 
@@ -118,6 +124,7 @@ model Task {
   completedAt     DateTime? @map("completed_at")
   overdueNotified Boolean   @default(false) @map("overdue_notified")
 
+  handovers     TaskHandover[]
   notifications Notification[]
 
   createdAt DateTime @default(now()) @map("created_at")
@@ -128,6 +135,25 @@ model Task {
   @@index([delegatedById])
   @@index([deadline, status])
   @@map("tasks")
+}
+
+// ---------- Who passed a task on, step by step (Ravi -> Anu -> Priya) ----------
+// Only the current chain: when someone takes the task back, the steps after them are removed.
+model TaskHandover {
+  id     Int  @id @default(autoincrement())
+  taskId Int  @map("task_id")
+  task   Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  fromId Int  @map("from_id")
+  from   User @relation("HandoverFrom", fields: [fromId], references: [id], onDelete: Cascade)
+  toId   Int  @map("to_id")
+  to     User @relation("HandoverTo", fields: [toId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([taskId, fromId])
+  @@index([fromId])
+  @@index([toId])
+  @@map("task_handovers")
 }
 
 // ---------- Notifications / alerts ----------

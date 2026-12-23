@@ -290,6 +290,18 @@ describe('Tasks page — manager passes on a task the admin gave them', () => {
     expect(within(dialog).queryByRole('option', { name: /Priya Sharma/ })).not.toBeInTheDocument() // already hers
   })
 
+  it('passed on through several managers: shows the chain, and the first one can still take it back', async () => {
+    const step = (id: number, fromId: number, toId: number, name: string) => ({ id, fromId, toId, from: { id: fromId, name } })
+    const chain = {
+      ...FROM_ADMIN, assignedToId: 3, assignedTo: { id: 3, name: 'Priya Sharma', position: null, reportsToId: 7 },
+      delegatedById: 7, delegatedBy: { id: 7, name: 'Anu Nair' }, handovers: [step(1, 2, 7, 'Ravi Kumar'), step(2, 7, 3, 'Anu Nair')],
+    }
+    setup('manager', [chain], {}, '/tasks?task=30')
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('Ravi Kumar → Anu Nair')).toBeInTheDocument()
+    expect(within(dialog).getByRole('option', { name: /Take it back/ })).toBeInTheDocument()
+  })
+
   it("no pass-on for the manager's own tasks or for employees", async () => {
     setup('manager', [makeTask()], {}, '/tasks?task=10')
     const dialog = await screen.findByRole('dialog')

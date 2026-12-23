@@ -64,7 +64,8 @@ export default function UserDetailModal({ me, user, onClose, onAction }: {
 
       <dl className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Detail label="Job title">{user.position || '—'}</Detail>
-        {user.role === 'employee' && <Detail label="Reports to">{user.reportsTo?.name ?? 'No manager (admin)'}</Detail>}
+        {user.role !== 'admin' && <Detail label="Reports to">{user.reportsTo?.name ?? 'No manager (admin)'}</Detail>}
+        {user.role === 'manager' && <Detail label="Can manage people">{user.canManagePeople === false ? 'No, tasks only' : 'Yes'}</Detail>}
         <Detail label="Added">{formatDate(user.createdAt)}</Detail>
         {user.role !== 'admin' && (
           <Detail label="Unfinished tasks">

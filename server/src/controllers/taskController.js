@@ -9,7 +9,9 @@ const { taskVisibleWhere: visibleWhere } = require('../lib/visibility');
 const taskInclude = {
   assignedTo: { select: { id: true, name: true, position: true, reportsToId: true } },
   assignedBy: { select: { id: true, name: true } },
-  delegatedBy: { select: { id: true, name: true } }, // the manager who passed it on, if any
+  delegatedBy: { select: { id: true, name: true } }, // the manager who passed it on last, if any
+  // Everyone who passed it on, in order: Ravi → Anu → …
+  handovers: { select: { id: true, fromId: true, toId: true, from: { select: { id: true, name: true } } }, orderBy: { id: 'asc' } },
 };
 
 const STATUSES = ['pending', 'in_progress', 'completed'];
@@ -33,7 +35,7 @@ const withOverdue = (task) => ({
 
 async function findVisibleTask(req, id) {
   const task = await prisma.task.findFirst({
-    where: { AND: [{ id }, visibleWhere(req.user)] },
+    where: { AND: [{ id }, await visibleWhere(req.user)] },
     include: taskInclude,
   });
   if (!task) throw httpError(404, 'Task not found');
@@ -82,7 +84,7 @@ const STATUS_LABEL = { pending: 'Pending', in_progress: 'In Progress', completed
 // Filters: ?status=  ?priority=  ?assignedToId=  ?overdue=true  ?search=text
 exports.list = async (req, res) => {
   const { status, priority, assignedToId, overdue, search } = req.query;
-  const filters = [visibleWhere(req.user)];
+  const filters = [await visibleWhere(req.user)];
 
   if (status) {
     if (!STATUSES.includes(status)) throw httpError(400, 'Invalid status filter');
@@ -175,6 +177,7 @@ exports.update = async (req, res) => {
   }
 
   const updated = await prisma.$transaction(async (tx) => {
+    if (reassigned) await tx.taskHandover.deleteMany({ where: { taskId: task.id } });
     const saved = await tx.task.update({ where: { id: task.id }, data, include: taskInclude });
     if (reassigned) {
       // New person: "assigned to you". Old person: "taken off you".
@@ -250,7 +253,7 @@ exports.updateStatus = async (req, res) => {
       const recipients = assigner?.isActive
         ? [task.assignedById]
         : [task.assignedTo.reportsToId, ...(await adminIds(tx))];
-      if (task.delegatedById) recipients.push(task.delegatedById); // the manager who passed it on
+      recipients.push(...task.handovers.map((h) => h.fromId)); // every manager who passed it on
       await notify(recipients.filter((id) => id !== req.user.id), {
         type: 'task_completed',
         taskId: task.id,
@@ -271,15 +274,17 @@ exports.updateStatus = async (req, res) => {
 };
 
 // ---------- POST /api/tasks/:id/delegate  (managers) ----------
-// A manager passes a task they were GIVEN (e.g. by the admin) to one of their team members,
-// or moves it to another team member, or takes it back. The original assigner stays the assigner.
-// Body: { assignedToId }  — a team member, or the manager's own id to take it back
+// A manager passes a task they were GIVEN (e.g. by the admin) to anyone below them,
+// or moves it to someone else, or takes it back. That person may be a manager who passes it
+// on again (Ravi → Anu → Priya); taking it back removes the later steps. The original assigner stays the assigner.
+// Body: { assignedToId }  — someone below them, or the manager's own id to take it back
 exports.delegate = async (req, res) => {
   const task = await findVisibleTask(req, parseId(req.params.id));
   const me = req.user;
   if (me.role !== 'manager') throw httpError(403, 'Only managers pass tasks on to their team');
   const givenToMe = task.assignedToId === me.id && task.assignedById !== me.id;
-  const passedByMe = task.delegatedById === me.id;
+  const myStep = task.handovers.findIndex((h) => h.fromId === me.id);
+  const passedByMe = myStep !== -1;
   if (!givenToMe && !passedByMe) {
     throw httpError(403, 'You can only pass on tasks that were given to you');
   }
@@ -289,15 +294,25 @@ exports.delegate = async (req, res) => {
   if (toId === task.assignedToId) throw httpError(400, `This task is already with ${task.assignedTo.name}`);
 
   const takingBack = toId === me.id;
+  // The chain above me stays; my own step and everything after it is replaced
+  const above = passedByMe ? task.handovers.slice(0, myStep) : task.handovers;
+  const dropped = passedByMe ? task.handovers.slice(myStep + 1) : [];
+  if (toId === task.assignedById || above.some((h) => h.fromId === toId)) {
+    throw httpError(400, "You can't pass a task back to someone who gave it to you");
+  }
   const to = takingBack ? { id: me.id, name: me.name } : await assertAssignable(me, toId);
 
   const updated = await prisma.$transaction(async (tx) => {
     // Only if nobody moved it in the meantime
     const result = await tx.task.updateMany({
       where: { id: task.id, assignedToId: task.assignedToId, status: { not: 'completed' } },
-      data: { assignedToId: to.id, delegatedById: takingBack ? null : me.id },
+      data: { assignedToId: to.id, delegatedById: takingBack ? above.at(-1)?.fromId ?? null : me.id },
     });
     if (result.count === 0) throw httpError(409, 'This task was just changed by someone else. Refresh and try again.');
+    if (passedByMe) {
+      await tx.taskHandover.deleteMany({ where: { taskId: task.id, id: { gte: task.handovers[myStep].id } } });
+    }
+    if (!takingBack) await tx.taskHandover.create({ data: { taskId: task.id, fromId: me.id, toId: to.id } });
 
     const saved = await tx.task.findUnique({ where: { id: task.id }, include: taskInclude });
     if (!takingBack) {
@@ -314,8 +329,14 @@ exports.delegate = async (req, res) => {
         message: `${me.name} moved "${task.title}" from you to ${takingBack ? 'themselves' : to.name}`,
       }, tx);
     }
-    // Keep the person who gave the task informed
-    await notify([task.assignedById], {
+    // Managers further down who had passed it on: it's no longer theirs
+    await notify(dropped.map((h) => h.fromId).filter((id) => id !== to.id), {
+      type: 'task_unassigned',
+      taskId: task.id,
+      message: `${me.name} moved "${task.title}" to ${takingBack ? 'themselves' : to.name}; you no longer look after it`,
+    }, tx);
+    // Keep the person who gave the task, and everyone above me who passed it on, informed
+    await notify([task.assignedById, ...above.map((h) => h.fromId)], {
       type: 'task_updated',
       taskId: task.id,
       message: takingBack

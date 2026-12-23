@@ -25,9 +25,9 @@ const TWO_TASKS = [
   { id: 22, title: 'Sales report', status: 'in_progress' as const, priority: 'low' as const, deadline: '2030-01-05T06:30:00.000Z' },
 ]
 
-function setup(meRole: Role, extra: Routes = {}, users: User[] = EVERYONE) {
+function setup(meRole: Role, extra: Routes = {}, users: User[] = EVERYONE, meOver: Partial<User> = {}) {
   tokenStore.set('saved')
-  const me = meRole === 'admin' ? ADMIN : RAVI
+  const me = { ...(meRole === 'admin' ? ADMIN : RAVI), ...meOver }
   const api = mockApi({
     'GET /auth/me': [200, { user: me }],
     'GET /notifications/unread-count': [200, { unreadCount: 0 }],
@@ -81,13 +81,13 @@ describe('Users page — list & filters', () => {
     await waitFor(() => expect(usersQuery(calls)).toBe('/users?role=employee&managerId=2&search=pri'))
   })
 
-  it('manager sees "My team", without the admin-only filters and column', async () => {
+  it('manager sees "My team", without the admin-only filters', async () => {
     setup('manager')
     expect(await screen.findByRole('heading', { name: 'My team' })).toBeInTheDocument()
     const table = await screen.findByRole('table')
     expect(within(table).getAllByRole('row')).toHaveLength(3) // header + Priya + Arjun
     expect(screen.queryByLabelText('Role')).not.toBeInTheDocument()
-    expect(within(table).queryByText('Reports to')).not.toBeInTheDocument()
+    expect(within(table).getByText('Reports to')).toBeInTheDocument() // there can be levels in between
   })
 
   it('empty team → friendly message', async () => {
@@ -112,12 +112,51 @@ describe('Users page — add & edit', () => {
     expect(await screen.findByText(/Kiran Das was added/)).toBeInTheDocument()
   })
 
-  it('managers have no "Reports to" for a new manager', async () => {
-    setup('admin')
+  it('a new manager can report to another manager, with "Can manage people" off (Team Lead)', async () => {
+    const { calls } = setup('admin', { 'POST /users': [201, { user: MEERA }] })
     await userEvent.click(await screen.findByRole('button', { name: '+ Add person' }))
     const dialog = screen.getByRole('dialog')
     await userEvent.selectOptions(within(dialog).getByLabelText('Role'), 'manager')
-    expect(within(dialog).queryByLabelText('Reports to')).not.toBeInTheDocument()
+    await userEvent.type(within(dialog).getByLabelText('Full name'), 'Anu')
+    await userEvent.type(within(dialog).getByLabelText('Email (used to log in)'), 'anu@company.local')
+    await userEvent.type(within(dialog).getByLabelText('Starting password'), 'Welcome@123')
+    await userEvent.selectOptions(within(dialog).getByLabelText('Reports to'), 'Ravi Kumar')
+    const people = within(dialog).getByRole('checkbox', { name: /Can manage people/ })
+    expect(people).toBeChecked()
+    await userEvent.click(people)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add person' }))
+    await waitFor(() => expect(sent(calls, 'POST', '/users')).toMatchObject({ role: 'manager', reportsToId: 2, canManagePeople: false }))
+  })
+
+  it("editing a manager: people below them can't be their boss", async () => {
+    const anu = makeUser({ id: 6, name: 'Anu Nair', reportsToId: 5, reportsTo: { id: 5, name: 'Meera Iyer' } })
+    setup('admin', {}, [...EVERYONE, anu])
+    await userEvent.click(within(await openPerson('Meera Iyer')).getByRole('button', { name: 'Edit' }))
+    const select = within(screen.getByRole('dialog', { name: 'Edit Meera Iyer' })).getByLabelText('Reports to')
+    expect(within(select).getByRole('option', { name: 'Ravi Kumar' })).toBeInTheDocument()
+    expect(within(select).queryByRole('option', { name: 'Anu Nair' })).not.toBeInTheDocument()
+    expect(within(select).queryByRole('option', { name: 'Meera Iyer' })).not.toBeInTheDocument()
+  })
+
+  it('Team Lead (switch off): sees the team but no Add, Edit, Deactivate or Reset', async () => {
+    setup('manager', {}, EVERYONE, { canManagePeople: false })
+    const detail = await openPerson('Priya Sharma')
+    expect(screen.queryByRole('button', { name: '+ Add team member' })).not.toBeInTheDocument()
+    for (const name of ['Edit', 'Deactivate', 'Reset password']) {
+      expect(within(detail).queryByRole('button', { name })).not.toBeInTheDocument()
+    }
+  })
+
+  it('Organisation tab: the tree, folding a branch, opening a person', async () => {
+    setup('admin')
+    await userEvent.click(await screen.findByRole('button', { name: 'Organisation' }))
+    const tree = await screen.findByRole('list', { name: 'Organisation' })
+    expect(within(tree).getByText('Priya Sharma')).toBeInTheDocument()
+    expect(within(tree).getByText(/2 below/)).toBeInTheDocument()
+    await userEvent.click(within(tree).getByRole('button', { name: 'Hide the people below Ravi Kumar' }))
+    expect(within(tree).queryByText('Priya Sharma')).not.toBeInTheDocument()
+    await userEvent.click(within(tree).getByText('Meera Iyer'))
+    expect(screen.getByRole('dialog', { name: 'Meera Iyer' })).toBeInTheDocument()
   })
 
   it('checks the form before sending', async () => {

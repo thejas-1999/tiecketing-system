@@ -11,7 +11,7 @@ import { Avatar, RoleBadge } from './UserBits'
 const REFRESH_MS = 60_000
 
 // The "No tasks" tab: people with no unfinished tasks, since when, and how long they were
-// logged in meanwhile. Admin: managers + employees · Manager: their own employees.
+// logged in meanwhile. Admin: managers + employees · Manager: everyone below them.
 export default function AvailabilityList({ me, role, managerId, search }: {
   me: User
   role: string
@@ -68,7 +68,7 @@ export default function AvailabilityList({ me, role, managerId, search }: {
                   <Avatar user={{ ...p, isActive: true }} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium text-slate-900">{p.name}</p>
-                    <p className="truncate text-xs text-slate-500">{p.position || (isAdmin && p.reportsTo ? `Team: ${p.reportsTo.name}` : '')}</p>
+                    <p className="truncate text-xs text-slate-500">{p.position || (p.reportsTo && p.reportsTo.id !== me.id ? `Team: ${p.reportsTo.name}` : '')}</p>
                   </div>
                   <RoleBadge role={p.role} />
                 </div>
@@ -103,7 +103,7 @@ export default function AvailabilityList({ me, role, managerId, search }: {
                         <div className="min-w-0">
                           <p className="truncate font-medium text-slate-900">{p.name}</p>
                           <p className="truncate text-xs text-slate-500">
-                            {[p.role === 'manager' ? 'Manager' : p.position, isAdmin && p.reportsTo && `${p.reportsTo.name}'s team`].filter(Boolean).join(' · ')}
+                            {[p.role === 'manager' ? 'Manager' : p.position, p.reportsTo && p.reportsTo.id !== me.id && `${p.reportsTo.name}'s team`].filter(Boolean).join(' · ')}
                           </p>
                         </div>
                       </div>

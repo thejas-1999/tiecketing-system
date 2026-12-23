@@ -1,27 +1,26 @@
 const httpError = require('../lib/httpError');
+const { teamIds } = require('../lib/hierarchy');
 const { computeAvailability, MAX_LOOKBACK_DAYS } = require('../lib/availability');
 
 // ---------- GET /api/users/availability ----------
 // Who has no unfinished work, since when, and how long they were logged in meanwhile.
 //   Admin   → active managers + employees   (?role=manager|employee, ?managerId=5 for one team)
-//   Manager → their own active employees
+//   Manager → everyone active below them (?role= works too)
 //   ?free=true → only the people without unfinished tasks
 exports.availability = async (req, res) => {
   const isAdmin = req.user.role === 'admin';
-  const where = { isActive: true };
+  const { role, managerId } = req.query;
+  if (role && !['manager', 'employee'].includes(role)) throw httpError(400, 'Invalid role filter');
+  const where = { isActive: true, role: role || { in: ['manager', 'employee'] } };
 
   if (isAdmin) {
-    const { role, managerId } = req.query;
-    if (role && !['manager', 'employee'].includes(role)) throw httpError(400, 'Invalid role filter');
-    where.role = role || { in: ['manager', 'employee'] };
     if (managerId) {
       const id = Number(managerId);
       if (!Number.isInteger(id) || id <= 0) throw httpError(400, 'Invalid managerId');
       where.reportsToId = id;
     }
   } else {
-    where.role = 'employee';
-    where.reportsToId = req.user.id;
+    where.id = { in: await teamIds(req.user) };
   }
 
   // idleAlertedAt is internal bookkeeping for the alert job — not sent to the browser

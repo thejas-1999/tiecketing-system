@@ -85,7 +85,7 @@ exports.taskList = async (req, res) => {
   const range = parseRange(req.query, rangeOptions);
   const now = new Date();
 
-  const filters = [taskVisibleWhere(req.user), { deadline: { gte: range.start, lt: range.end } }];
+  const filters = [await taskVisibleWhere(req.user), { deadline: { gte: range.start, lt: range.end } }];
   if (req.query.userId) {
     const id = Number(req.query.userId);
     if (!Number.isInteger(id) || id <= 0) throw httpError(400, 'Invalid userId');

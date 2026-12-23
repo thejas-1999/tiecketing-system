@@ -8,7 +8,8 @@ import { api, errorMessage } from '../../lib/api'
 import { cx } from '../../lib/styles'
 import { useToast } from '../../lib/toast'
 import { useApi } from '../../lib/useApi'
-import type { PersonBrief, User } from '../../types'
+import { canManagePeople } from '../../lib/userRules'
+import type { User } from '../../types'
 import DeactivateModal from './DeactivateModal'
 import MoveTasksModal from './MoveTasksModal'
 import ResetPasswordModal from './ResetPasswordModal'
@@ -17,9 +18,11 @@ import UserDetailModal from './UserDetailModal'
 import type { UserDialog } from './UserDetailModal'
 import UserFormModal from './UserFormModal'
 import AvailabilityList from './AvailabilityList'
+import OrgTree from './OrgTree'
 
 const TABS = [
   { key: 'active', label: 'Active' },
+  { key: 'tree', label: 'Organisation' },
   { key: 'free', label: 'No tasks' },
   { key: 'pending', label: 'Waiting for approval' },
   { key: 'inactive', label: 'Deactivated' },
@@ -62,12 +65,13 @@ export default function UsersPage() {
   if (role) query.set('role', role)
   if (managerId) query.set('managerId', managerId)
   if (search) query.set('search', search)
-  const { data, error, loading, reload } = useApi<{ users: User[] }>(tab === 'free' ? null : `/users?${query}`)
+  // The tree ignores the filters: with some people missing, others would lose their boss
+  const { data, error, loading, reload } = useApi<{ users: User[] }>(tab === 'free' ? null : tab === 'tree' ? '/users?active=true' : `/users?${query}`)
 
   // Managers, for the admin's "Reports to" dropdown and filter
   const managersApi = useApi<{ users: User[] }>(isAdmin ? '/users?role=manager' : null)
   const allManagers = managersApi.data?.users ?? []
-  const activeManagers: PersonBrief[] = allManagers.filter((m) => m.isActive)
+  const activeManagers = allManagers.filter((m) => m.isActive)
   // Requests waiting for the admin (managers' new team members)
   const pendingApi = useApi<{ users: User[] }>('/users?pending=true')
   const pendingCount = pendingApi.data?.users.length ?? 0
@@ -126,8 +130,8 @@ export default function UsersPage() {
     <>
       <PageHeader
         title={isAdmin ? 'Users' : 'My team'}
-        description={isAdmin ? 'Everyone who can log in, their roles and who they report to.' : 'The people who report to you.'}
-        actions={<Button onClick={() => setDialog({ kind: 'create' })}>{isAdmin ? '+ Add person' : '+ Add team member'}</Button>}
+        description={isAdmin ? 'Everyone who can log in, their roles and who they report to.' : 'Everyone below you, at every level.'}
+        actions={canManagePeople(me) && <Button onClick={() => setDialog({ kind: 'create' })}>{isAdmin ? '+ Add person' : '+ Add team member'}</Button>}
       />
 
       {isAdmin && pendingCount > 0 && tab !== 'pending' && (
@@ -154,7 +158,7 @@ export default function UsersPage() {
             </button>
           ))}
         </nav>
-        <div className={cx('grid flex-1 gap-3', isAdmin && 'sm:grid-cols-[1fr_auto_auto]')}>
+        {tab !== 'tree' && <div className={cx('grid flex-1 gap-3', isAdmin && 'sm:grid-cols-[1fr_auto_auto]')}>
           <div>
             <label htmlFor="user-search" className="sr-only">Search people</label>
             <input
@@ -176,10 +180,12 @@ export default function UsersPage() {
               </SelectField>
             </>
           )}
-        </div>
+        </div>}
       </div>
 
-      {tab === 'free' ? (
+      {tab === 'tree' ? (
+        <OrgTree me={me} users={data?.users ?? null} error={error} loading={loading} onRetry={reload} onOpen={setSelectedId} />
+      ) : tab === 'free' ? (
         <AvailabilityList me={me} role={role} managerId={managerId} search={search} />
       ) : (
       <>
@@ -192,7 +198,7 @@ export default function UsersPage() {
           <EmptyState
             icon={<UsersIcon />}
             title={tab === 'pending' ? 'No requests waiting' : filtersActive ? 'Nobody matches these filters' : isAdmin ? 'No people yet' : 'Nobody is in your team yet'}
-            description={tab === 'pending' ? (isAdmin ? 'When a manager adds someone to their team, it shows up here for you to approve.' : "People you add wait here until the admin approves them.") : filtersActive ? 'Try another tab or clear the search.' : 'Add someone with the button above.'}
+            description={tab === 'pending' ? (isAdmin ? 'When a manager adds someone to their team, it shows up here for you to approve.' : "People you add wait here until the admin approves them.") : filtersActive ? 'Try another tab or clear the search.' : canManagePeople(me) ? 'Add someone with the button above.' : 'The admin or your manager adds people to your team.'}
           />
         </Card>
       ) : (
@@ -223,7 +229,7 @@ export default function UsersPage() {
                   <th className="px-4 py-3">Person</th>
                   <th className="px-4 py-3">Role</th>
                   <th className="px-4 py-3">Job title</th>
-                  {isAdmin && <th className="px-4 py-3">Reports to</th>}
+                  <th className="px-4 py-3">Reports to</th>
                   <th className="px-4 py-3">Status</th>
                 </tr>
               </thead>
@@ -241,7 +247,7 @@ export default function UsersPage() {
                     </td>
                     <td className="px-4 py-3"><RoleBadge role={u.role} /></td>
                     <td className="px-4 py-3 text-slate-700">{u.position || '—'}</td>
-                    {isAdmin && <td className="px-4 py-3 text-slate-700">{u.role === 'employee' ? (u.reportsTo?.name ?? <span className="text-slate-400">No manager</span>) : '—'}</td>}
+                    <td className="px-4 py-3 text-slate-700">{u.role === 'admin' ? '—' : (u.reportsTo?.name ?? <span className="text-slate-400">No manager</span>)}</td>
                     <td className="px-4 py-3"><ActiveBadge active={u.isActive} pending={u.isApproved === false} /></td>
                   </tr>
                 ))}
@@ -273,7 +279,7 @@ export default function UsersPage() {
         open={d?.kind === 'reactivate'}
         tone="primary"
         title={`Reactivate ${d?.user?.name ?? ''}?`}
-        message={<>They'll be able to log in again with their old password, and can be given tasks. {d?.user?.role === 'employee' && !d.user.reportsTo && 'They have no manager yet; you can set one with Edit.'}</>}
+        message={<>They'll be able to log in again with their old password, and can be given tasks. {d?.user && !d.user.reportsTo && 'They have no manager yet; you can set one with Edit.'}</>}
         confirmLabel="Reactivate"
         loading={reactivating}
         onCancel={close}

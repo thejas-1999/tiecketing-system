@@ -28,7 +28,7 @@ exports.get = async (req, res) => {
   const weekStart = ist.istDayStart(monday);
   const weekEnd = ist.istDayStart(ist.addDays(monday, 7));
 
-  const visible = taskVisibleWhere(me);
+  const visible = await taskVisibleWhere(me);
   const where = (extra) => ({ AND: [visible, extra] });
 
   // ---- Tasks (everyone) ----
@@ -77,7 +77,7 @@ exports.get = async (req, res) => {
   // ---- People + workload (admin and managers only) ----
   if (me.role !== 'employee') {
     const people = await prisma.user.findMany({
-      where: { AND: [userVisibleWhere(me), { role: { not: 'admin' } }] },
+      where: { AND: [await userVisibleWhere(me), { role: { not: 'admin' } }] },
       select: { id: true, name: true, role: true, position: true, isActive: true, isApproved: true },
       orderBy: { name: 'asc' },
     });

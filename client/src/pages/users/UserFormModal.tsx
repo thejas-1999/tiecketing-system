@@ -5,8 +5,8 @@ import { Modal } from '../../components/Modal'
 import { Alert, Button, Field, SelectField } from '../../components/ui'
 import { api, errorMessage } from '../../lib/api'
 import { useToast } from '../../lib/toast'
-import { checkEmail, checkPassword, LIMITS, userActions } from '../../lib/userRules'
-import type { PersonBrief, User } from '../../types'
+import { checkEmail, checkPassword, idsBelow, LIMITS, userActions } from '../../lib/userRules'
+import type { User } from '../../types'
 import { PasswordField } from './UserBits'
 
 interface FormState {
@@ -16,6 +16,7 @@ interface FormState {
   position: string
   role: 'manager' | 'employee'
   reportsToId: string // '' = no manager
+  canManagePeople: boolean // managers only
 }
 type Errors = Partial<Record<keyof FormState, string>>
 
@@ -24,7 +25,7 @@ type Errors = Partial<Record<keyof FormState, string>>
 export default function UserFormModal({ me, user, managers, onClose, onSaved }: {
   me: User
   user?: User
-  managers: PersonBrief[]
+  managers: User[]
   onClose: () => void
   onSaved: () => void
 }) {
@@ -44,6 +45,7 @@ export default function UserFormModal({ me, user, managers, onClose, onSaved }: 
     position: user?.position ?? '',
     role: user?.role === 'manager' ? 'manager' : 'employee',
     reportsToId: user?.reportsToId ? String(user.reportsToId) : '',
+    canManagePeople: user?.canManagePeople !== false,
   }
   const [form, setForm] = useState<FormState>(original)
   const [errors, setErrors] = useState<Errors>({})
@@ -56,9 +58,12 @@ export default function UserFormModal({ me, user, managers, onClose, onSaved }: 
   }
 
   // Keep the current manager listed even if they're not in the active list any more
-  const managerOptions = user?.reportsTo && !managers.some((m) => m.id === user.reportsToId)
-    ? [...managers, { id: user.reportsTo.id, name: `${user.reportsTo.name} (inactive)` }]
-    : managers
+  // (and leave out people below them: that would be a loop)
+  const below = user ? idsBelow(user.id, managers) : new Set<number>()
+  const possible = managers.filter((m) => m.id !== user?.id && !below.has(m.id))
+  const managerOptions: Pick<User, 'id' | 'name'>[] = user?.reportsTo && !managers.some((m) => m.id === user.reportsToId)
+    ? [...possible, { id: user.reportsTo.id, name: `${user.reportsTo.name} (inactive)` }]
+    : possible
 
   function validate(): Errors {
     const e: Errors = {}
@@ -82,13 +87,14 @@ export default function UserFormModal({ me, user, managers, onClose, onSaved }: 
       email: form.email.trim().toLowerCase(),
       position: form.position.trim() || null,
       role: form.role,
-      reportsToId: form.role === 'employee' && form.reportsToId ? Number(form.reportsToId) : null,
+      reportsToId: form.reportsToId ? Number(form.reportsToId) : null,
     }
 
     let body: Record<string, unknown>
     if (!editing) {
       body = { name: values.name, email: values.email, password: form.password, position: values.position }
       if (isAdmin) Object.assign(body, { role: values.role, reportsToId: values.reportsToId })
+      if (isAdmin && values.role === 'manager') body.canManagePeople = form.canManagePeople
     } else {
       // Only what changed — and only fields this person may change
       body = {}
@@ -98,7 +104,8 @@ export default function UserFormModal({ me, user, managers, onClose, onSaved }: 
       if (adminFields) {
         if (values.role !== original.role) body.role = values.role
         const oldManager = original.reportsToId ? Number(original.reportsToId) : null
-        if (values.role === 'employee' && values.reportsToId !== oldManager) body.reportsToId = values.reportsToId
+        if (values.reportsToId !== oldManager) body.reportsToId = values.reportsToId
+        if (values.role === 'manager' && form.canManagePeople !== original.canManagePeople) body.canManagePeople = form.canManagePeople
       }
       if (Object.keys(body).length === 0) {
         toast.show('No changes to save', 'info')
@@ -167,16 +174,28 @@ export default function UserFormModal({ me, user, managers, onClose, onSaved }: 
               <option value="employee">Employee</option>
               <option value="manager">Manager</option>
             </SelectField>
-            {form.role === 'employee' && (
-              <SelectField id="user-manager" label="Reports to" value={form.reportsToId} onChange={(e) => set('reportsToId', e.target.value)}>
-                <option value="">No manager (admin looks after them)</option>
-                {managerOptions.filter((m) => m.id !== user?.id).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-              </SelectField>
-            )}
+            <SelectField id="user-manager" label="Reports to" value={form.reportsToId} onChange={(e) => set('reportsToId', e.target.value)}>
+              <option value="">No manager (admin looks after them)</option>
+              {managerOptions.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+            </SelectField>
           </div>
         )}
+        {adminFields && form.role === 'manager' && (
+          <label className="flex cursor-pointer items-start gap-3 rounded-lg p-3 ring-1 ring-inset ring-slate-200">
+            <input
+              type="checkbox" className="mt-0.5 size-4 accent-indigo-600" checked={form.canManagePeople}
+              onChange={(e) => set('canManagePeople', e.target.checked)}
+            />
+            <span className="text-sm">
+              <span className="font-medium text-slate-900">Can manage people</span>
+              <span className="mt-0.5 block text-xs text-slate-500">
+                Add people to their team, edit or deactivate them, and reset passwords. Turn it off for a Team Lead who only gives out tasks.
+              </span>
+            </span>
+          </label>
+        )}
         {adminFields && editing && user.role === 'employee' && form.role === 'manager' && (
-          <Alert tone="amber">{user.name} will become a manager and no longer report to anyone. Their existing tasks stay with them.</Alert>
+          <Alert tone="amber">{user.name} will become a manager, so other people can report to them. Their existing tasks stay with them.</Alert>
         )}
         {adminFields && editing && user.role === 'manager' && form.role === 'employee' && (
           <Alert tone="amber">A manager can only become an employee once their team has been moved to another manager.</Alert>

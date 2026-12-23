@@ -3,24 +3,28 @@
 *A project at myG Institute of Technology (MIT). App name: **MIT Office Tasks** (set in `client/src/lib/credits.ts`).*
 
 > Read this file first in any new session. Update it after each step.
-> Last updated: 2026-12-22
+> Last updated: 2026-12-23
 
 ## What we are building
-An office task-ticketing web app that runs on the **local network** (no cloud, completely free).
+An office task-ticketing web app, completely free to run. Two separate versions of the same code:
+- **Office version**: runs on one PC on the **local network**, no cloud needed.
+- **Live showcase**: https://mit-office-tasks.onrender.com (see "Cloud deployment" below).
 
 **Roles**
-- **Admin** (one, the owner): manages everything — adds managers and employees, sees all tasks and attendance.
-- **Manager**: adds employees to their team, creates and assigns tasks with a deadline date + time.
+- **Admin** (one, the owner): manages everything — adds managers and employees, approves employees added by managers, sees all tasks.
+- **Manager**: adds employees to their team (the admin must approve them), creates and assigns tasks with a deadline date + time, passes tasks they were given on to their team.
 - **Employee**: sees only their own tasks and changes status: Pending → In Progress → Completed.
 
 **Key features**
-- Login / logout time tracking (attendance), with auto-logout if the browser is closed
+- Login sessions: "online now", alerts for employees with no tasks, auto-logout if the browser is closed (attendance was removed on 2026-12-23)
 - Task deadlines; when a deadline passes and the task is not completed:
   alert to the manager + admin, and a red "Deadline passed" badge for the employee
 
 ## Decisions (already agreed — don't change without asking)
 - Stack: **Node + Express + Prisma + MySQL**, React + Vite + TypeScript + Tailwind (frontend)
-- **No .NET, no MongoDB, no cloud** — local MySQL on one office PC, everyone opens it in a browser on the same Wi-Fi/LAN
+- **No .NET, no MongoDB**
+- Office version: **no cloud** — local MySQL on one office PC, everyone opens it in a browser on the same Wi-Fi/LAN
+- Showcase version (added 2026-12-22): Render + TiDB Cloud, free plans only
 - Plain JavaScript (CommonJS) on the backend
 - Times stored in UTC, shown in IST on the frontend
 - Learning mode: build **one file at a time**, explain each file, test before moving on
@@ -31,17 +35,18 @@ An office task-ticketing web app that runs on the **local network** (no cloud, c
 - Node v25.8.1 (use LTS on the office server PC later)
 - Admin login (dev only): `admin@company.local` / `ChangeMe@123` — change before real use
 - API testing: REST Client extension, requests in `server/test.http`
-- Automated tests: `cd server` → `npm run test:api` (server must be running). 278 checks in `server/tests/`, test users end in `@test.local` and are deleted afterwards. **Run after every change.**
+- Automated tests: `cd server` → `npm run test:api` (server must be running). 351 checks in `server/tests/`, test users end in `@test.local` and are deleted afterwards. **Run after every change.**
 - Run API: `cd server` → `npm run dev` → http://localhost:5000/api/health
 - Run frontend: `cd client` → `npm run dev` → http://localhost:5173 (if 5173 is busy — e.g. another project — Vite picks 5174 and prints it)
-- Frontend tests: `cd client` → `npm test` (no server needed, API is faked)
+- Frontend tests: `cd client` → `npm test` (no server needed, API is faked). 142 tests
 
-## Database (4 tables, in `server/prisma/schema.prisma`)
-- `users` — name, email, password_hash, role (admin/manager/employee), position, is_active, reports_to, created_by
+## Database (5 tables, in `server/prisma/schema.prisma`)
+- `users` — name, email, password_hash, role (admin/manager/employee), position, is_active, is_approved, can_manage_people, idle_alerted_at, reports_to, created_by
 - `sessions` — user_id, login_at, logout_at, last_seen_at, logout_type (manual/auto)
-- `tasks` — title, description, priority, status, deadline, assigned_to, assigned_by, started_at, completed_at, overdue_notified
+- `tasks` — title, description, priority, status, deadline, assigned_to, assigned_by, delegated_by, started_at, completed_at, overdue_notified
+- `task_handovers` — task_id, from_id, to_id: who passed a task on, step by step (current chain only)
 - `notifications` — recipient_id, task_id, type, message (up to 500 chars), is_read
-- Migrations: `init`, `notification_types_and_longer_messages` (added task_updated, task_unassigned)
+- Migrations: `init`, `notification_types_and_longer_messages` (added task_updated, task_unassigned), `employee_idle_alerts`, `approval_and_delegation`, `manager_hierarchy`
 
 ## Modules & status
 Build order: 7 → 1 → 2 → 3 → 5 → 4 → 6
@@ -53,7 +58,7 @@ Build order: 7 → 1 → 2 → 3 → 5 → 4 → 6
 | 2 | User Management (admin adds managers/employees, positions, teams) | ✅ Done |
 | 3 | Task Management (assign, deadline, status changes) | ✅ Done |
 | 5 | Notifications & Deadline Alerts (overdue cron, bell, badges) | ✅ Done |
-| 4 | Attendance (login/logout report, online status, hours) | ✅ Done |
+| 4 | Attendance (login/logout report, online status, hours) | ❌ Removed 2026-12-23 (login sessions stay) |
 | 6 | Dashboard & Reports | ✅ Done |
 | — | Frontend (React) | ✅ Done — F1–F6 (office-ready) |
 
@@ -79,8 +84,8 @@ Build order: 7 → 1 → 2 → 3 → 5 → 4 → 6
 | POST | `/api/auth/heartbeat` | token | frontend calls every 60 s |
 | POST | `/api/auth/change-password` | token | `{ currentPassword, newPassword }` |
 
-**Frontend must (later):** send `Authorization: Bearer <token>` on every request; call heartbeat every 60 s
-while logged in; on any 401 → clear token and go to the login page.
+**The frontend** sends `Authorization: Bearer <token>` on every request, calls heartbeat every 60 s
+while logged in, and on any 401 clears the token and goes to the login page.
 
 ### Module 2 — User Management (detail) ✅
 - [x] `src/controllers/userController.js` — list, getOne, create, update, resetPassword
@@ -90,22 +95,25 @@ while logged in; on any 401 → clear token and go to the login page.
 
 **Rules**
 - Admin: creates managers + employees, sees/edits everyone, moves employees between teams, deactivates, resets passwords
-- Manager: creates employees only (always into own team), sees/edits only own team (name, position, isActive), resets their passwords
+- Manager: creates employees only (always into own team, **waiting for the admin's approval**), sees/edits everyone below them at any level (name, position, isActive), resets their passwords. With "Can manage people" off: sees them and handles tasks only
 - Employee: no access to `/api/users` (403)
 - Only one admin: nobody can be created as / changed to admin; admin's own role + active status are locked
-- Users are never deleted — deactivate instead (keeps task + attendance history). Deactivating ends their open sessions at once
+- Approval: an employee added by a manager is saved with isApproved=false + isActive=false and can't log in (403). The admin approves (account works at once) or declines; the manager is notified either way
+- Users are never deleted — deactivate instead (keeps task history). Only exception: a declined request is deleted (the account was never used). Deactivating ends their open sessions at once
 - A manager with team members can't be deactivated or demoted → move the team first
-- Employee can only report to an **active manager**; promoting to manager clears reportsTo
+- Everyone (managers too) can only report to an **active manager** who is not below them; empty = directly under the admin. Promoting to manager keeps their boss
 - Users outside what you may see → 404 (not 403), so managers can't discover other users
 
 **Users API**
 | Method | Path | Who | Notes |
 |---|---|---|---|
-| GET | `/api/users` | admin, manager | filters: `?role= ?active=true\|false ?search= ?managerId=` (managerId admin only) |
+| GET | `/api/users` | admin, manager | filters: `?role= ?active=true\|false ?pending=true ?search= ?managerId=` (managerId admin only) |
 | GET | `/api/users/:id` | admin, manager | manager: self + own team |
 | POST | `/api/users` | admin, manager | `{ name, email, password, position?, role?, reportsToId? }` → 201 |
 | PATCH | `/api/users/:id` | admin, manager | admin: name, email, position, role, reportsToId, isActive · manager: name, position, isActive |
 | POST | `/api/users/:id/reset-password` | admin, manager | `{ newPassword }` (not for yourself → use change-password) |
+| POST | `/api/users/:id/approve` | admin | employee added by a manager → can log in |
+| POST | `/api/users/:id/reject` | admin | declines the request, removes the account |
 
 ### Module 3 — Task Management (detail) ✅
 - [x] `src/controllers/taskController.js` — list, getOne, create, update, updateStatus, remove
@@ -113,10 +121,11 @@ while logged in; on any 401 → clear token and go to the login page.
 - [x] Tested with 50 automated checks (all pass), requests T1–T12 in `test.http`
 
 **Rules**
-- Assign: admin → any active manager/employee (not admin); manager → active employees of own team only; employee → can't create
-- See: admin all · manager = tasks they created + tasks assigned to them + all tasks of their team · employee = own only (others → 404)
+- Assign: admin → any active manager/employee (not admin); manager → anyone active below them, any level (managers too); employee → can't create
+- See: admin all · manager = tasks they created + tasks assigned to them + all tasks of everyone below them + tasks they passed on · employee = own only (others → 404)
 - Status: assignee moves ONE step forward only (pending → in_progress → completed); assigner/admin may set any status (reopen)
 - `started_at` / `completed_at` set automatically (cleared when reopened to pending)
+- Pass on: a manager passes an unfinished task they were GIVEN to anyone active below them, moves it, or takes it back. The next manager can pass it on again; every step is in `task_handovers`, and moving/taking back removes the later steps. `delegated_by` = the last one who passed it on; the original assigner stays the assigner. If the assigner/admin reassigns the task, the hand-over ends
 - Edit/delete: admin any task; manager only tasks they created. Status is changed only via `/status`
 - Deadline: must include a timezone (`...+05:30` or `...Z`) and be in the future; changing it resets `overdue_notified`
 - Every task in a response has `isOverdue` (deadline passed and not completed) → red badge in the frontend
@@ -130,6 +139,7 @@ while logged in; on any 401 → clear token and go to the login page.
 | POST | `/api/tasks` | admin, manager | `{ title, description?, priority?, deadline, assignedToId }` → 201 |
 | PATCH | `/api/tasks/:id` | admin, assigner | title, description, priority, deadline, assignedToId |
 | PATCH | `/api/tasks/:id/status` | all (rules above) | `{ status }` |
+| POST | `/api/tasks/:id/delegate` | manager (task given to them) | `{ assignedToId }` = team member, or own id to take it back |
 | DELETE | `/api/tasks/:id` | admin, assigner | |
 
 Deactivating a user with open tasks → see "Deactivation warning + reassigning tasks" below.
@@ -146,7 +156,10 @@ Deactivating a user with open tasks → see "Deactivation warning + reassigning 
 |---|---|---|
 | Task created | task_assigned | assignee |
 | Task reassigned | task_assigned | new assignee |
-| Task completed | task_completed | assigner (unless they completed it themselves) |
+| Task completed | task_completed | assigner + every manager who passed it on (not whoever completed it) |
+| Task passed on / taken back | task_assigned · task_unassigned · task_updated | new person · person it was taken from · original assigner |
+| Manager adds an employee | user_approval | admin |
+| Admin approves / declines | user_approval | the manager who added them |
 | Deadline passed, not completed | task_overdue | assigner + assignee's manager + admin (deduped, never the assignee) |
 - Employee sees overdue via the red badge (`isOverdue` on tasks), not a notification
 - Changing a deadline resets `overdue_notified` → alerts again if the new deadline also passes
@@ -160,25 +173,9 @@ Deactivating a user with open tasks → see "Deactivation warning + reassigning 
 | PATCH | `/api/notifications/:id/read` | someone else's → 404 |
 | PATCH | `/api/notifications/read-all` | |
 
-### Module 4 — Attendance (detail) ✅
-- [x] `src/lib/istTime.js` — IST calendar-day helpers (IST = UTC+5:30, no daylight saving)
-- [x] `src/controllers/attendanceController.js` + `src/routes/attendance.js` — mounted as `/api/attendance`
-- [x] `sessionCloser.js` exports `TIMEOUT_MINUTES` so the report uses the same "browser closed" rule
-- [x] Tested: 20 checks (`tests/attendance.test.js`), requests A1–A5 in `test.http`
-
-**How hours are counted**
-- Overlapping sessions (two tabs/PCs) are MERGED — 09–13 + 12–18 = 9 h, not 10
-- Days are IST midnight→midnight; a 22:00→02:00 session counts 2 h on each day
-- Open session: counts up to now if heartbeats are coming, otherwise only up to the last heartbeat
-- Still online today → `lastLogout: null`. Days with no attendance are left out (frontend can show them as absent)
-- Deactivated users are hidden from the report unless they have attendance in the range
-
-**Attendance API** (admin: everyone · manager: self + team · employee: self)
-| Method | Path | Who | Notes |
-|---|---|---|---|
-| GET | `/api/attendance/online` | admin, manager | online now, `onlineSince`, `lastActiveAt`; online people first |
-| GET | `/api/attendance/summary` | all | `?from= ?to= ?userId=` → per user: online, daysPresent, totalMinutes, days[] |
-| GET | `/api/attendance/sessions` | all | raw sessions with `durationMinutes`, `online`, `logoutType` (max 500) |
+### Module 4 — Attendance ❌ (removed 2026-12-23)
+- The page, `/api/attendance`, its CSV downloads and the dashboard hours are gone
+- Still used: login sessions + `src/jobs/sessionCloser.js` (auto-logout), `src/lib/istTime.js` (IST days), `src/lib/attendanceCalc.js` (session time maths for "online now" and the "No tasks" view)
 
 ### Deactivation warning + reassigning tasks ✅ (added with Module 4)
 - [x] `src/lib/assignable.js` — shared "who can receive a task" rule (used by tasks + users)
@@ -196,16 +193,16 @@ Deactivating a user with open tasks → see "Deactivation warning + reassigning 
 ### Module 6 — Dashboard & Reports (detail) ✅
 - [x] Shared libs (refactor, no behaviour change — verified by the full suite):
   `lib/visibility.js` (who sees which tasks/people), `lib/dateRange.js` (?from/?to parsing),
-  `lib/attendanceCalc.js` (session → worked time maths), `lib/csv.js` (Excel CSV), `istTime` + startOfWeek/startOfMonth/formatISTDateTime
+  `lib/attendanceCalc.js` (session → logged-in time maths), `lib/csv.js` (Excel CSV), `istTime` + startOfWeek/startOfMonth/formatISTDateTime
 - [x] `controllers/dashboardController.js` + `routes/dashboard.js` → `/api/dashboard`
 - [x] `controllers/reportController.js` + `routes/reports.js` → `/api/reports`
-- [x] `?format=csv` on reports + attendance summary/sessions
+- [x] `?format=csv` on both reports
 - [x] Tested: `tests/dashboard.test.js` (35 checks), requests R1–R9 in `test.http`
 
 **Dashboard** (`GET /api/dashboard`, one call, adapts to role)
 - Everyone: `tasks` {total, pending, inProgress, completed, overdue, dueToday, dueThisWeek, completedToday, completedThisWeek},
-  `upcoming` (next 5 deadlines), `overdueTasks` (5 most overdue), `unreadNotifications`, `myAttendance` {todayMinutes, weekMinutes, daysPresentThisWeek}
-- Admin also: `people` {managers, employees, deactivated, onlineNow} + `workload` · Manager also: `people` {teamSize, onlineNow} + `workload`
+  `upcoming` (next 5 deadlines), `overdueTasks` (5 most overdue), `unreadNotifications`
+- Admin also: `people` {managers, employees, deactivated, pendingApproval, onlineNow} + `workload` · Manager also: `people` {teamSize, pendingApproval, onlineNow} + `workload`
 - `workload` = per person {open, inProgress, overdue, completedThisWeek, online}, sorted overdue first, then most open
 - Weeks start Monday; days are IST
 
@@ -214,8 +211,6 @@ Deactivating a user with open tasks → see "Deactivation warning + reassigning 
 |---|---|---|
 | GET | `/api/reports/tasks` | per person: assigned (created in range), completed (in range), on time / late, onTimeRate % (null if none), avgCompletionHours, openNow, overdueNow + `totals` |
 | GET | `/api/reports/task-list` | tasks DUE in range with `result`: on_time / late / overdue / open; `?userId= ?status=` |
-| GET | `/api/attendance/summary?format=csv` | one row per person per day |
-| GET | `/api/attendance/sessions?format=csv` | raw logins |
 - CSV: UTF-8 with BOM (Excel shows ₹ / accents), dates as `YYYY-MM-DD HH:mm` IST, cells starting with = + - @ get a leading ' (formula-injection safe)
 
 ### Edge cases & hardening ✅ (after Module 4)
@@ -229,7 +224,7 @@ Deactivating a user with open tasks → see "Deactivation warning + reassigning 
 - [x] `notify()` skips deactivated users. Completed task whose assigner is deactivated → employee's manager + admin instead
 - [x] Overdue alert for a deactivated employee's task says "deactivated, please reassign"
 - [x] A demoted manager can no longer manage tasks they created (`canManage` needs role manager/admin)
-- [x] `src/jobs/cleanup.js` — daily 03:00 IST: delete READ notifications older than 90 days (unread kept, sessions never deleted)
+- [x] `src/jobs/cleanup.js` — daily 03:00 IST: delete READ notifications older than 90 days (unread kept) and finished login sessions older than 30 days
 - [x] `server.js`: refuses to start without JWT_SECRET (warns if weak), clean shutdown on Ctrl+C, `x-powered-by` off
 - [x] Tested: `tests/edge-cases.test.js` (30 checks) — full suite 193/193 pass
 - Decided (intentional): when an employee moves to another team, their open tasks still belong to the manager who assigned them; the new manager sees them; admin/old manager can reassign
@@ -245,7 +240,7 @@ React 19 + Vite 8 + TypeScript 7 + Tailwind 4 + React Router 8. Tests: Vitest 5 
 | F2 | Tasks: list, filters, create/edit, status buttons, overdue badge | ✅ Done |
 | F3 | Notification bell | ✅ Done |
 | F4 | Users (incl. deactivation warning dialog + reassign) + "No tasks" view + idle alerts | ✅ Done |
-| F5 | Attendance + reports with Excel (CSV) download | ✅ Done |
+| F5 | Reports with Excel (CSV) download (attendance page removed 2026-12-23) | ✅ Done |
 | F6 | Office deployment: Express serves `client/dist` on :5000 | ✅ Done |
 
 ### F1 detail ✅
@@ -284,7 +279,7 @@ React 19 + Vite 8 + TypeScript 7 + Tailwind 4 + React Router 8. Tests: Vitest 5 
 
 ### F4 detail ✅
 - [x] `src/lib/userRules.ts` — who may edit / reset / move tasks / (de)activate whom; email + password checks (8+ chars, ≤72 bytes); strong password generator (no look-alike characters)
-- [x] `src/pages/users/UsersPage.tsx` — tabs Active / No tasks / Deactivated / All, search, role + team filters (admin), all in the URL; table on md+, cards on phones
+- [x] `src/pages/users/UsersPage.tsx` — tabs Active / Organisation (tree) / No tasks / Waiting for approval / Deactivated / All, search, role + team filters (admin), all in the URL; table on md+, cards on phones
 - [x] `UserDetailModal.tsx` — details + unfinished/overdue task count, only the allowed actions
 - [x] `UserFormModal.tsx` — add/edit; admin: role + "reports to"; manager: name + job title only; edit sends only changes
 - [x] `DeactivateModal.tsx` — uses `/deactivation-check`: blockers explained; open tasks listed with "move to …" (default) or "keep"; 409 OPEN_TASKS (task arrived meanwhile) → list refreshed, asked again
@@ -292,7 +287,7 @@ React 19 + Vite 8 + TypeScript 7 + Tailwind 4 + React Router 8. Tests: Vitest 5 
 - [x] Dialogs focus form fields only (never a button — Enter can't deactivate/delete by accident)
 
 ### "No tasks" view + idle alerts ✅ (user request)
-- [x] **API** `GET /api/users/availability` (`?free=true`, admin: `?role=`, `?managerId=`) — admin: active managers + employees · manager: own employees · employee: 403
+- [x] **API** `GET /api/users/availability` (`?free=true`, admin: `?role=`, `?managerId=`) — admin: active managers + employees · manager: everyone below them · employee: 403
   - free = no unfinished tasks · **free since** = later of last completed task / account created · **online while free** = logged-in time since then (attendance maths, max 92 days) · last finished task
   - shared logic in `src/lib/availability.js`
 - [x] **Job** `src/jobs/idleChecker.js` (every 5 min): employee is free, **logged in right now**, and 2 h+ logged in since becoming free → notification `employee_idle` to their manager (no/inactive manager → admin); repeats every hour while it lasts; stops when they get a task / log out. `users.idle_alerted_at` + claim pattern → never duplicated.
@@ -305,7 +300,6 @@ React 19 + Vite 8 + TypeScript 7 + Tailwind 4 + React Router 8. Tests: Vitest 5 
 ### F5 detail ✅
 - [x] `src/lib/dates.ts` — IST calendar days, Monday weeks, quick ranges · `src/lib/download.ts` + `DownloadButton` (CSV with the login token, server's file name)
 - [x] `components/DateRangeBar.tsx` — Today / This week / This month / Last 30 days + From/To; too-long or reversed ranges explained, not sent
-- [x] `pages/AttendancePage.tsx` — Online now (admin/manager), people present / total / average, per-person rows → day list (first login, last logout, bar), employee = own page; downloads: Daily report, Login sessions
 - [x] `pages/ReportsPage.tsx` — totals (assigned, completed on time/late, on-time %, avg time to finish, overdue now), By person (click = narrow to them), tasks due with result tabs; downloads: Performance, Task list
 - [x] Placeholder page removed — every menu item is a real page
 
@@ -328,12 +322,12 @@ Responsive rules: stat tiles 2 → 4 columns, tables become stacked cards below 
 - `require('../...')` paths are relative to the file they're written in. `server.js` is in `src/`, so use `./lib/...` there, not `../lib/...`
 - Thunder Client now needs an account — use the REST Client extension instead
 - Avoid `@ # : / ? %` in the MySQL password (it goes inside DATABASE_URL)
-- Auto-logout sets logout time to the **last heartbeat**, not when the job ran — keeps attendance hours honest
-- A user can have more than one open session (two tabs/PCs) — each is closed separately. Keep in mind for the attendance report (Module 4)
+- Auto-logout sets logout time to the **last heartbeat**, not when the job ran — keeps logged-in time honest
+- A user can have more than one open session (two tabs/PCs) — each is closed separately
 - In REST Client, "7. Logout" kills {{token}} — run "1. Login" again before testing later requests
 - Deadlines sent without a timezone are rejected on purpose: "18:00" alone could mean IST or UTC
 - Background jobs use a "claim" (updateMany ... where overdueNotified=false) so two runs at once can never alert twice
-- Attendance must merge overlapping sessions, or people with two tabs open get double hours
+- Logged-in time must merge overlapping sessions, or people with two tabs open get double time
 - Windows: `prisma generate` fails with EPERM while the server runs (engine DLL is locked) → stop the server (Ctrl+C), run `npx prisma generate`, start again
 - Some source files use CRLF line endings — scripted find/replace must handle \r\n (or use the editor)
 - fetch().text() silently strips a UTF-8 BOM — check raw bytes when testing CSV downloads
@@ -345,7 +339,7 @@ Responsive rules: stat tiles 2 → 4 columns, tables become stacked cards below 
 
 ## Handover & guides (2026-12-22) ✅
 - [x] `HANDOVER.md` — client installation guide + checklist · `make-handover.bat` (clean zip, no secrets) · `backup-db.bat` (daily mysqldump, keeps 30 days)
-- [x] `docs/MIT-Office-Tasks-User-Guide.pdf` (19 pages, 21 real screenshots: employees + managers) · `docs/MIT-Office-Tasks-Installation-Guide.pdf` (11 pages)
+- [x] `docs/MIT-Office-Tasks-User-Guide.pdf` (27 pages, real screenshots) · `docs/MIT-Office-Tasks-Installation-Guide.pdf` (11 pages)
   - sources: `docs/guide/*.html` + `style.css` + `img/`; regenerate with the scripts in `D:\ticketing-guide-tools` (demo.js seed → shoot.js → pdf.js → demo.js clean)
 - [x] `npm run admin:reset-password` (server) — recovery when the admin forgets their password (uses ADMIN_EMAIL / ADMIN_PASSWORD from .env)
 - [x] Sidebar: full names no longer cut off next to the key + logout icons
@@ -362,3 +356,12 @@ Responsive rules: stat tiles 2 → 4 columns, tables become stacked cards below 
 - **Passing tasks on**: POST /tasks/:id/delegate. A manager passes a task they were given (e.g. by the admin) to a team member, moves it or takes it back. Task.delegatedById; the admin stays the assigner; admin + manager are told on completion.
 - Migration 20261223090000_approval_and_delegation. Tests: backend 305 checks (new approval + delegation suites), frontend 134.
 - Pushed (e5f4ecb) and deployed to the live site. User Guide PDF regenerated (27 pages): attendance removed, new B8 (passing on tasks), approval in B6 and D2; screenshots retaken.
+
+## Manager hierarchy (2026-12-23, branch `manager-hierarchy`, not merged or deployed yet)
+- Any number of levels: Admin → Senior Manager → Manager → Team Lead → Employee. One direct boss each (`reports_to`); level names are just job titles, everyone with people below them has the manager role.
+- `server/src/lib/hierarchy.js` works out "everyone below"; used by visibility, assigning, users, availability, dashboard and reports. Loops are blocked.
+- **Can manage people** switch (admin sets it, managers only): off = Team Lead who handles tasks but can't add/edit/deactivate people or reset passwords.
+- Unchanged: deadline and idle alerts go to the direct manager, not the whole chain; the admin approves new employees; managers add employees to their own direct team.
+- Frontend: Users → **Organisation** tab (tree), "Reports to" for managers, the switch in the form, the chain ("Ravi → Anu → Priya") on tasks.
+- Tests: backend 351 (new `hierarchy.test.js`, 46 checks), frontend 142. Checked in a real browser.
+- Still to do: README, user guide PDF + screenshots, merge to main (this deploys to the live site and runs the migration there).

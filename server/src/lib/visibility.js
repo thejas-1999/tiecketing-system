@@ -1,34 +1,35 @@
 // "Who can see what" — one place for the rules, used by tasks, dashboard and reports.
 const prisma = require('./prisma');
 const httpError = require('./httpError');
+const { teamIds } = require('./hierarchy');
 
-// Tasks: admin → all · manager → tasks they created, tasks given to them, all of their team's
-// tasks · employee → only their own
-function taskVisibleWhere(user) {
+// Tasks: admin → all · manager → tasks they created, tasks given to them, all tasks of everyone
+// below them (every level) · employee → only their own
+async function taskVisibleWhere(user) {
   if (user.role === 'admin') return {};
   if (user.role === 'manager') {
     return {
       OR: [
         { assignedById: user.id },
         { assignedToId: user.id },
-        { assignedTo: { reportsToId: user.id } },
-        { delegatedById: user.id }, // tasks they passed on, even if that person later changes team
+        { assignedToId: { in: await teamIds(user) } },
+        { handovers: { some: { fromId: user.id } } }, // tasks they passed on, even if that person later changes team
       ],
     };
   }
   return { assignedToId: user.id };
 }
 
-// People (reports): admin → everyone · manager → self + team · employee → self
-function userVisibleWhere(user) {
+// People (reports): admin → everyone · manager → self + everyone below · employee → self
+async function userVisibleWhere(user) {
   if (user.role === 'admin') return {};
-  if (user.role === 'manager') return { OR: [{ id: user.id }, { reportsToId: user.id }] };
+  if (user.role === 'manager') return { id: { in: [user.id, ...(await teamIds(user))] } };
   return { id: user.id };
 }
 
 // The people a report is about: everyone visible, or just ?userId= (404 if not visible)
 async function findVisibleUsers(req, { excludeAdmin = false } = {}) {
-  const filters = [userVisibleWhere(req.user)];
+  const filters = [await userVisibleWhere(req.user)];
   if (excludeAdmin) filters.push({ role: { not: 'admin' } });
   filters.push({ isApproved: true }); // not people still waiting for approval
   if (req.query.userId) {

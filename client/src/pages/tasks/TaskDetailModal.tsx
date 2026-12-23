@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { Modal } from '../../components/Modal'
 import { Button, SelectField } from '../../components/ui'
 import { formatDateTime, relativeTime, STATUS_LABEL } from '../../lib/format'
-import { canManageTask, canPassOn, nextStepFor, STEP_LABEL } from '../../lib/taskRules'
+import { canManageTask, canPassOn, hasPassedOn, nextStepFor, STEP_LABEL } from '../../lib/taskRules'
 import { useApi } from '../../lib/useApi'
 import type { Task, TaskStatus, User } from '../../types'
 import { OverdueBadge, PriorityBadge, StatusBadge } from './TaskBadges'
@@ -30,10 +30,10 @@ export default function TaskDetailModal({ task, user, busy, onClose, onStatus, o
   const manage = canManageTask(user, task)
   const step = nextStepFor(user, task)
   const passOn = canPassOn(user, task) && !!onPassOn
-  // My team (active, approved) — who I can pass the task to
-  const team = useApi<{ users: User[] }>(passOn ? '/users?role=employee&active=true' : null)
-  const choices = (team.data?.users ?? []).filter((u) => u.id !== task.assignedToId)
-  const canTakeBack = task.delegatedById === user.id && task.assignedToId !== user.id
+  // Everyone active below me, other managers too — who I can pass the task to
+  const team = useApi<{ users: User[] }>(passOn ? '/users?active=true' : null)
+  const choices = (team.data?.users ?? []).filter((u) => u.id !== task.assignedToId && u.id !== user.id)
+  const canTakeBack = hasPassedOn(user, task) && task.assignedToId !== user.id
   const [passTo, setPassTo] = useState('')
 
   return (
@@ -68,7 +68,7 @@ export default function TaskDetailModal({ task, user, busy, onClose, onStatus, o
         </Detail>
         <Detail label="Assigned to">{task.assignedTo.name}{task.assignedTo.position && <span className="text-slate-500"> · {task.assignedTo.position}</span>}</Detail>
         <Detail label="Assigned by">{task.assignedBy.name}</Detail>
-        {task.delegatedBy && <Detail label="Passed on by">{task.delegatedBy.name}</Detail>}
+        {task.delegatedBy && <Detail label="Passed on by">{task.handovers?.length ? task.handovers.map((h) => h.from.name).join(' → ') : task.delegatedBy.name}</Detail>}
         <Detail label="Created">{formatDateTime(task.createdAt)}</Detail>
         <Detail label="Started">{formatDateTime(task.startedAt)}</Detail>
         <Detail label="Completed">

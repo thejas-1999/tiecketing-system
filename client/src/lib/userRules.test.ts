@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { makeUser } from '../test/utils'
-import { checkEmail, checkPassword, generatePassword, initials, userActions } from './userRules'
+import { buildTree, checkEmail, checkPassword, generatePassword, idsBelow, initials, userActions } from './userRules'
 
 const admin = makeUser({ id: 1, role: 'admin' })
 const manager = makeUser({ id: 2, role: 'manager' })
 const teamEmployee = makeUser({ id: 3, role: 'employee', reportsToId: 2 })
-const otherEmployee = makeUser({ id: 4, role: 'employee', reportsToId: 9 })
+const deepEmployee = makeUser({ id: 4, role: 'employee', reportsToId: 9 }) // below a manager below me
+const teamLead = makeUser({ id: 2, role: 'manager', canManagePeople: false })
 
 describe('userActions (mirror of the server rules)', () => {
   it('admin can do everything to an active employee', () => {
@@ -29,9 +30,38 @@ describe('userActions (mirror of the server rules)', () => {
     expect(a.moveTasks).toBe(true) // e.g. tasks kept with them earlier
   })
 
-  it('manager: own team only, never the admin-only fields', () => {
+  it('manager: people below them at any level, never themselves or the admin-only fields', () => {
     expect(userActions(manager, teamEmployee)).toMatchObject({ edit: true, editEmail: false, editRoleManager: false, deactivate: true })
-    expect(Object.values(userActions(manager, otherEmployee)).some(Boolean)).toBe(false)
+    expect(userActions(manager, deepEmployee)).toMatchObject({ edit: true, deactivate: true, resetPassword: true })
+    expect(Object.values(userActions(manager, manager)).some(Boolean)).toBe(false)
+  })
+
+  it('manager without "Can manage people" (Team Lead): may only move tasks', () => {
+    expect(userActions(teamLead, teamEmployee)).toEqual({
+      edit: false, editEmail: false, editRoleManager: false, resetPassword: false, moveTasks: true, deactivate: false, reactivate: false, approve: false,
+    })
+  })
+})
+
+describe('organisation tree', () => {
+  const ravi = makeUser({ id: 10, name: 'Ravi', reportsToId: null })
+  const anu = makeUser({ id: 11, name: 'Anu', reportsToId: 10 })
+  const emp = makeUser({ id: 12, name: 'Emp', role: 'employee', reportsToId: 11 })
+  const solo = makeUser({ id: 13, name: 'Solo', role: 'employee', reportsToId: null })
+
+  it('nests every level under me and counts everyone below', () => {
+    const root = buildTree(admin, [solo, emp, anu, ravi, admin])
+    expect(root.below).toBe(4)
+    expect(root.children.map((c) => c.user.name)).toEqual(['Ravi', 'Solo']) // people with a team first
+    expect(root.children[0].children[0].children[0].user.name).toBe('Emp')
+  })
+
+  it("someone whose boss isn't in the list still shows", () => {
+    expect(buildTree(admin, [emp]).children[0].user.name).toBe('Emp')
+  })
+
+  it('idsBelow finds every level', () => {
+    expect([...idsBelow(10, [ravi, anu, emp, solo])]).toEqual([11, 12])
   })
 })
 

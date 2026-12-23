@@ -12,6 +12,7 @@ export interface User {
   position: string | null
   isActive: boolean
   isApproved?: boolean // false = added by a manager, waiting for the admin's approval
+  canManagePeople?: boolean // managers: may add / edit / deactivate people (false = tasks only, e.g. a Team Lead)
   reportsToId: number | null
   reportsTo?: { id: number; name: string } | null
   createdAt: string
@@ -52,7 +53,8 @@ export interface Task {
   assignedTo: { id: number; name: string; position: string | null; reportsToId: number | null }
   assignedBy: { id: number; name: string }
   delegatedById?: number | null
-  delegatedBy?: { id: number; name: string } | null // the manager who passed it on
+  delegatedBy?: { id: number; name: string } | null // the last manager who passed it on
+  handovers?: { id: number; fromId: number; toId: number; from: { id: number; name: string } }[] // everyone who passed it on, in order
   isOverdue: boolean // deadline passed and not completed
 }
 

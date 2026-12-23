@@ -4,6 +4,7 @@ const httpError = require('../lib/httpError');
 const { assertAssignable, assignableWhere } = require('../lib/assignable');
 const { notify, adminIds, formatIST } = require('../lib/notify');
 const validate = require('../lib/validate');
+const { idsBelow, teamIds } = require('../lib/hierarchy');
 
 // Tasks still to do (not completed)
 const OPEN = { status: { not: 'completed' } };
@@ -15,7 +16,7 @@ const openTaskSelect = { id: true, title: true, status: true, priority: true, de
 async function reassignOpenTasks(tx, { from, to, by, taskIds, notifyFrom = false }) {
   const tasks = await tx.task.findMany({
     where: { assignedToId: from.id, ...OPEN, ...(taskIds && { id: { in: taskIds } }) },
-    select: { id: true, title: true, deadline: true },
+    select: { id: true, title: true, deadline: true, handovers: { orderBy: { id: 'asc' } } },
   });
   if (taskIds && tasks.length !== taskIds.length) {
     throw httpError(400, `Some of those tasks are not open tasks of ${from.name}`);
@@ -27,6 +28,17 @@ async function reassignOpenTasks(tx, { from, to, by, taskIds, notifyFrom = false
     data: { assignedToId: to.id },
   });
   for (const t of tasks) {
+    // Keep the "passed on by" chain right. Moved to someone who had passed it on themselves
+    // → it's back with them, so their step and the later ones go.
+    if (t.handovers.length > 0) {
+      const step = t.handovers.findIndex((h) => h.fromId === to.id);
+      if (step === -1) {
+        await tx.taskHandover.update({ where: { id: t.handovers.at(-1).id }, data: { toId: to.id } });
+      } else {
+        await tx.taskHandover.deleteMany({ where: { taskId: t.id, id: { gte: t.handovers[step].id } } });
+        await tx.task.update({ where: { id: t.id }, data: { delegatedById: t.handovers[step - 1]?.fromId ?? null } });
+      }
+    }
     await notify([to.id], {
       type: 'task_assigned',
       taskId: t.id,
@@ -51,6 +63,7 @@ const userSelect = {
   position: true,
   isActive: true,
   isApproved: true, // false = added by a manager, waiting for the admin
+  canManagePeople: true, // managers only: may add / edit / deactivate people
   reportsToId: true,
   reportsTo: { select: { id: true, name: true } }, // manager's name, handy for the frontend
   createdById: true,
@@ -71,18 +84,31 @@ function parseId(value, field = 'id') {
 }
 
 // Load a user the logged-in person is allowed to see:
-//   admin → anyone; manager → themselves or their own team members.
+//   admin → anyone; manager → themselves or anyone below them.
 // Others get 404 (we don't even admit the user exists).
 async function findVisibleUser(req, id) {
   const user = await prisma.user.findUnique({ where: { id } });
   const canSee =
     user &&
-    (req.user.role === 'admin' || user.id === req.user.id || user.reportsToId === req.user.id);
+    (req.user.role === 'admin' || user.id === req.user.id || (await teamIds(req.user)).includes(user.id));
   if (!canSee) throw httpError(404, 'User not found');
   return user;
 }
 
-// An employee can only report to an ACTIVE MANAGER
+// Changing people (add, edit, deactivate, reset password) needs the "Can manage people" switch.
+// Without it (e.g. a Team Lead) a manager only handles tasks.
+function assertManagesPeople(req) {
+  if (req.user.role === 'manager' && !req.user.canManagePeople) {
+    throw httpError(403, 'You can manage tasks, but not people. Ask the admin or your manager.');
+  }
+}
+
+function parseSwitch(value) {
+  if (typeof value !== 'boolean') throw httpError(400, 'canManagePeople must be true or false');
+  return value;
+}
+
+// Everyone can only report to an ACTIVE MANAGER
 async function assertActiveManager(id) {
   const manager = await prisma.user.findUnique({ where: { id } });
   if (!manager || manager.role !== 'manager' || !manager.isActive) {
@@ -103,14 +129,14 @@ async function assertEmailFree(email, exceptUserId) {
 }
 
 // ---------- GET /api/users ----------
-// Admin: everyone. Manager: own team only.
+// Admin: everyone. Manager: everyone below them, at every level.
 // Optional filters: ?role=employee  ?active=true|false  ?pending=true  ?search=text  ?managerId=5 (admin)
 // (active=false = deactivated people; people waiting for approval only appear with pending=true or no filter)
 exports.list = async (req, res) => {
   const { role, active, pending, search, managerId } = req.query;
   const where = {};
 
-  if (req.user.role === 'manager') where.reportsToId = req.user.id;
+  if (req.user.role === 'manager') where.id = { in: await teamIds(req.user) };
   else if (managerId) where.reportsToId = parseId(managerId, 'managerId');
 
   if (role) {
@@ -141,14 +167,17 @@ exports.getOne = async (req, res) => {
 };
 
 // ---------- POST /api/users ----------
-// Body: { name, email, password, position?, role?, reportsToId? }
+// Body: { name, email, password, position?, role?, reportsToId?, canManagePeople? }
 exports.create = async (req, res) => {
+  assertManagesPeople(req);
   const name = validate.text(req.body.name, 'name', { required: true });
   const email = parseEmail(req.body.email);
   const password = validate.password(req.body.password);
   const position = validate.text(req.body.position, 'position');
   let role = req.body.role || 'employee';
   let reportsToId = req.body.reportsToId ?? null;
+
+  let canManagePeople = true;
 
   const byManager = req.user.role === 'manager';
   if (byManager) {
@@ -160,9 +189,11 @@ exports.create = async (req, res) => {
     if (!['manager', 'employee'].includes(role)) {
       throw httpError(400, 'Role must be manager or employee');
     }
-    if (role === 'manager') {
-      reportsToId = null; // managers don't report to anyone (only the admin is above them)
-    } else if (reportsToId !== null) {
+    if (req.body.canManagePeople !== undefined) {
+      if (role !== 'manager') throw httpError(400, 'canManagePeople is only for managers');
+      canManagePeople = parseSwitch(req.body.canManagePeople);
+    }
+    if (reportsToId !== null) { // null = directly under the admin
       reportsToId = parseId(reportsToId, 'reportsToId');
       await assertActiveManager(reportsToId);
     }
@@ -180,6 +211,7 @@ exports.create = async (req, res) => {
         role,
         position,
         reportsToId,
+        canManagePeople,
         createdById: req.user.id,
         ...(byManager && { isApproved: false, isActive: false }),
       },
@@ -241,8 +273,8 @@ async function findPendingUser(rawId) {
 }
 
 // ---------- PATCH /api/users/:id ----------
-// Admin may change: name, email, position, role, reportsToId, isActive
-// Manager may change (own team only): name, position, isActive
+// Admin may change: name, email, position, role, reportsToId, canManagePeople, isActive
+// Manager may change (people below them): name, position, isActive
 // When deactivating someone with open tasks, also send ONE of:
 //   reassignTasksTo: <userId>  → move their open tasks to that person, then deactivate
 //   keepTasks: true            → deactivate anyway, tasks stay with them
@@ -250,10 +282,11 @@ exports.update = async (req, res) => {
   const target = await findVisibleUser(req, parseId(req.params.id));
   const body = req.body || {};
   const isAdmin = req.user.role === 'admin';
+  if (target.id !== req.user.id) assertManagesPeople(req);
 
   // 1. Only allowed fields
   const allowed = isAdmin
-    ? ['name', 'email', 'position', 'role', 'reportsToId', 'isActive', 'reassignTasksTo', 'keepTasks']
+    ? ['name', 'email', 'position', 'role', 'reportsToId', 'canManagePeople', 'isActive', 'reassignTasksTo', 'keepTasks']
     : ['name', 'position', 'isActive', 'reassignTasksTo', 'keepTasks'];
   const notAllowed = Object.keys(body).filter((key) => !allowed.includes(key));
   if (notAllowed.length) {
@@ -294,16 +327,25 @@ exports.update = async (req, res) => {
   // 4. Team rules (who reports to whom)
   const newRole = data.role || target.role;
 
-  if (newRole === 'manager') {
-    if (body.reportsToId != null) throw httpError(400, "Managers don't report to anyone");
-    if (target.role !== 'manager') data.reportsToId = null; // employee promoted to manager
-  } else if ('reportsToId' in body) {
+  if ('canManagePeople' in body) {
+    if (newRole !== 'manager') throw httpError(400, 'canManagePeople is only for managers');
+    data.canManagePeople = parseSwitch(body.canManagePeople);
+  } else if (newRole === 'employee' && target.role === 'manager') {
+    data.canManagePeople = true; // back to the default, in case they become a manager again
+  }
+
+  if ('reportsToId' in body) {
+    if (target.role === 'admin') throw httpError(400, "The admin doesn't report to anyone");
     if (body.reportsToId === null) {
-      data.reportsToId = null; // employee without a manager (admin handles them)
+      data.reportsToId = null; // directly under the admin
     } else {
       data.reportsToId = parseId(body.reportsToId, 'reportsToId');
       if (data.reportsToId === target.id) throw httpError(400, "A user can't report to themselves");
       await assertActiveManager(data.reportsToId);
+      // No loops: your boss can't be someone below you
+      if ((await idsBelow(target.id)).includes(data.reportsToId)) {
+        throw httpError(400, `That person is below ${target.name}, so ${target.name} can't report to them`);
+      }
     }
   }
 
@@ -388,7 +430,7 @@ exports.deactivationCheck = async (req, res) => {
       orderBy: { deadline: 'asc' },
     }),
     prisma.user.findMany({
-      where: assignableWhere(req.user, target.id),
+      where: await assignableWhere(req.user, target.id),
       select: { id: true, name: true, role: true, position: true, reportsToId: true },
       orderBy: { name: 'asc' },
     }),
@@ -438,6 +480,7 @@ exports.reassignTasks = async (req, res) => {
 // ---------- POST /api/users/:id/reset-password ----------
 // For when someone forgets their password. Body: { newPassword }
 exports.resetPassword = async (req, res) => {
+  assertManagesPeople(req);
   const target = await findVisibleUser(req, parseId(req.params.id));
   if (target.id === req.user.id) {
     throw httpError(400, 'Use /api/auth/change-password for your own account');

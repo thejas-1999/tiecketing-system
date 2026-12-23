@@ -91,9 +91,9 @@ const login = async (email, password) => (await call('POST', '/auth/login', null
     check('emp1 has no open sessions in DB', { status: open === 0 ? 200 : 500, body: { open } }, 200);
     check('reactivate emp1', await call('PATCH', `/users/${emp1.id}`, admin, { isActive: true }), 200);
 
-    // --- Promote employee → manager clears reportsTo
+    // --- Promote employee → manager keeps their boss
     r = await call('PATCH', `/users/${emp2.id}`, admin, { role: 'manager' });
-    check('promote emp2 to manager → reportsTo cleared', r, 200, r.body.user?.role === 'manager' && r.body.user.reportsToId === null);
+    check('promote emp2 to manager → keeps their boss', r, 200, r.body.user?.role === 'manager' && r.body.user.reportsToId === mgrA.id);
   } catch (err) {
     fail++;
     console.error('CRASH', err);

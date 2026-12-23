@@ -28,7 +28,7 @@ module.exports = async function auth(req, res, next) {
     }
 
     // 4. Save the user on the request so controllers can use it
-    req.user = { id: user.id, name: user.name, role: user.role, sessionId: session.id };
+    req.user = { id: user.id, name: user.name, role: user.role, canManagePeople: user.canManagePeople, sessionId: session.id };
 
     next(); // all good, continue to the controller
   } catch (err) {

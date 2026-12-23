@@ -13,22 +13,62 @@ export interface UserActions {
   approve: boolean // admin only — someone a manager added, waiting for approval
 }
 
+// Add people, edit them, deactivate them, reset passwords: the admin, and managers whose
+// "Can manage people" switch is on. (Without it a manager, e.g. a Team Lead, only handles tasks.)
+export const canManagePeople = (me: User) =>
+  me.role === 'admin' || (me.role === 'manager' && me.canManagePeople !== false)
+
+export interface TreeNode { user: User; children: TreeNode[]; below: number }
+
+// The organisation as a tree with `me` at the top. People whose boss isn't in the list
+// (nobody, or someone we can't see) hang directly under the top.
+export function buildTree(me: User, users: User[]): TreeNode {
+  const people = users.filter((u) => u.id !== me.id)
+  const known = new Set(people.map((u) => u.id))
+  const childrenOf = (id: number, seen: Set<number>): TreeNode[] =>
+    people
+      .filter((u) => !seen.has(u.id) && (u.reportsToId !== null && known.has(u.reportsToId) ? u.reportsToId : me.id) === id)
+      .map((u) => node(u, new Set([...seen, u.id])))
+      // people with a team first, then by name
+      .sort((a, b) => Number(b.below > 0) - Number(a.below > 0) || a.user.name.localeCompare(b.user.name))
+  const node = (user: User, seen: Set<number>): TreeNode => {
+    const children = childrenOf(user.id, seen)
+    return { user, children, below: children.reduce((n, c) => n + 1 + c.below, 0) }
+  }
+  return node(me, new Set([me.id]))
+}
+
+// Everyone below a person — they can't be that person's boss (it would make a loop)
+export function idsBelow(id: number, users: Pick<User, 'id' | 'reportsToId'>[]): Set<number> {
+  const found = new Set<number>()
+  const queue = [id]
+  while (queue.length) {
+    const boss = queue.shift()
+    for (const u of users) {
+      if (u.reportsToId === boss && !found.has(u.id) && u.id !== id) { found.add(u.id); queue.push(u.id) }
+    }
+  }
+  return found
+}
+
 export function userActions(me: User, target: User): UserActions {
   const self = me.id === target.id
   const isAdmin = me.role === 'admin'
-  // Managers only ever see their own team, but check anyway
-  const inScope = isAdmin || target.reportsToId === me.id
+  // The server only shows managers the people below them (any level), so everyone else on the
+  // page is in scope — never themselves
+  const inScope = isAdmin || (me.role === 'manager' && !self)
+  const people = inScope && canManagePeople(me)
   const protectedAccount = target.role === 'admin' || self
   const pending = target.isApproved === false // added by a manager, not approved yet
 
   return {
-    edit: inScope,
+    edit: people,
     editEmail: isAdmin,
     editRoleManager: isAdmin && target.role !== 'admin',
-    resetPassword: inScope && !self,
-    moveTasks: inScope && !self,
-    deactivate: inScope && !protectedAccount && target.isActive,
-    reactivate: inScope && !protectedAccount && !target.isActive && !pending,
+    resetPassword: people && !self,
+    moveTasks: inScope && !self, // task work, so no switch needed
+    deactivate: people && !protectedAccount && target.isActive,
+    reactivate: people && !protectedAccount && !target.isActive && !pending,
     approve: isAdmin && pending,
   }
 }
